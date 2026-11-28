@@ -286,14 +286,15 @@ describe('vertical', () => {
       try {
         await recovery.runtime.tick()
         await recovery.runtime.settle()
-        expect(recovery.submissions).toHaveLength(0)
+        // The held envelope is sent once more, as its own signed bytes, and its receipt settles the command.
+        expect(recovery.submissions.map((sent) => Buffer.from(sent))).toEqual([Buffer.from(recovery.bytes)])
         await recovery.admit()
         await recovery.runtime.tick()
         await recovery.runtime.settle()
         expect(recovery.errors).toEqual([])
-        expect(recovery.submissions).toEqual([])
+        expect(recovery.submissions).toHaveLength(1)
         expect((await recovery_store.read<Lane>(recovery.lane_key))!.pending).toBeNull()
-        expect((await recovery_store.read<Command>('command:signed'))!.status).toBe('cancelled')
+        expect((await recovery_store.read<Command>('command:signed'))!.status).toBe('completed')
         const control = create_control_service(recovery_store, recovery.options.config, 60000, () => recovery.clock.now)
         await control.pause(recovery.grant)
         await recovery.runtime.stop()
@@ -322,7 +323,8 @@ describe('vertical', () => {
         try {
           await replacement.tick()
           await replacement.settle()
-          expect(recovery.submissions).toEqual([])
+          // The replacement process holds no envelope: it sends nothing more.
+          expect(recovery.submissions).toHaveLength(1)
           expect(await restarted.scan_keys('command:', 100)).toEqual([])
         } finally {
           await replacement.stop()
