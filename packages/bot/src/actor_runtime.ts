@@ -3,7 +3,6 @@
 import { SDK, type SdkOptions } from '@aresrpg/sdk'
 import { create_agent_multisig } from '@aresrpg/sdk/agent-multisig'
 import { create_agent_transaction_signer } from '@aresrpg/sdk/agent-transactions'
-import type { TransactionJournal } from '@aresrpg/sdk/transaction-execution'
 import { transaction_failure_kind } from '@aresrpg/sdk/transaction-error'
 import type { ClientPacket } from '@aresrpg/protocol'
 import { fromBase64 } from '@mysten/sui/utils'
@@ -29,7 +28,7 @@ import {
 import { authority_fault, authorize, CONTROL_SCOPES, type Bot, type Scope, type BotConfig } from './model.ts'
 import { run_pairing_proof, run_provisioning, type ProvisionRequest } from './provisioning.ts'
 import { has_pending_work, type ControlStore } from './store.ts'
-import { abandon_unsubmitted, create_transaction_lifecycle } from './transaction_lifecycle.ts'
+import { create_transaction_lifecycle, type TransactionLifecycle } from './transaction_lifecycle.ts'
 import { record_command_failure, ready_gameplay_command, wait_for_contract } from './run_runtime.ts'
 import { process_lane_runs, retire_run } from './run_actor.ts'
 import { retired_run } from './store_projection.ts'
@@ -109,31 +108,31 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
       () => ({ command, actor_id: options.actor_id, fence: lease.fence }),
       now
     )
-    const journal: TransactionJournal = {
+    /** The last gate before a signature: still allowed, and still a valid action on the current state. */
+    const admit_signature = async () => {
+      await lifecycle.admit()
+      validate_gameplay(gameplay_context())
+    }
+    const journal: TransactionLifecycle = {
       ...lifecycle,
-      admit: async (stage) => {
-        await lifecycle.admit(stage)
-        if (stage !== 'prepare') validate_gameplay(gameplay_context())
-      },
-      conflicted: (proof, record) => lifecycle.conflicted!(proof, record).finally(invalidate_execution),
-      executed: (written, record) => lifecycle.executed!(written, record).finally(invalidate_execution),
+      // No receipt says what changed: a new socket baseline is the fresh read of the game.
+      released: (record) => lifecycle.released(record).finally(() => actor.disconnect()),
       settled: async (receipt, record) => {
         await lifecycle.settled(receipt, record)
         await reconcile()
       },
     }
-    const build_sdk = () =>
-      SDK({
-        ...options.sdk_options,
-        network: 'mainnet',
-        address: bot.address,
-        transaction_storage: null,
-        transaction_journal: journal,
-        sign_transaction: create_agent_transaction_signer(identity, async (bytes) => {
-          await journal.admit('sign')
-          return member.sign_transaction(bytes)
-        }),
-      })
+    const sdk = SDK({
+      ...options.sdk_options,
+      network: 'mainnet',
+      address: bot.address,
+      transaction_storage: null,
+      transaction_journal: journal,
+      sign_transaction: create_agent_transaction_signer(identity, async (bytes) => {
+        await admit_signature()
+        return member.sign_transaction(bytes)
+      }),
+    })
     const restore_market = async () => {
       const retained = assert_lease(await store.read<Lane>(lane_key), options.actor_id, lease.fence, now())
       const proofs = await read_market_receipts(store, retained)
@@ -141,31 +140,24 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
       if (inventory === snapshot.inventory) return
       snapshot = { ...snapshot, inventory }
       await control.observed(lane_key, options.actor_id, lease.fence, snapshot.ready)
-      const current = assert_lease(await store.read<Lane>(lane_key), options.actor_id, lease.fence, now())
-      snapshot = { ...snapshot, observation_revision: current.observation_revision }
     }
-    const reconcile = async () => {
-      await restore_market()
-      await reconcile_action(
+    const reconcile_effect = () =>
+      reconcile_action(
         store,
         lane_key,
         options.actor_id,
         lease.fence,
-        {
-          address: bot.address,
-          command,
-          snapshot,
-          now: monotonic_now(),
-          freshness_ms: options.observation_freshness_ms,
-        },
+        gameplay_context(),
+        config.refusal_retry_ms,
         now()
       )
+    const reconcile = async () => {
+      await restore_market()
+      await reconcile_effect()
       const lane = await store.read<Lane>(lane_key)
       if (lane && [run_keys(lane).length, lane.direct].some(Boolean))
         void schedule_lane(lane_key, true).catch(options.report_failure)
     }
-    let sdk = build_sdk()
-    let recovered = false
     const actor = create_bot_actor({
       connection: {
         endpoint: options.endpoint,
@@ -183,9 +175,7 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
         await restore_market()
         const transition = actor_snapshot_transition(snapshot, state, monotonic_now())
         ;({ snapshot } = transition)
-        await control.observed(lane_key, options.actor_id, lease.fence, snapshot.ready, transition.changed)
-        const lane = assert_lease(await store.read<Lane>(lane_key), options.actor_id, lease.fence, now())
-        snapshot = { ...snapshot, observation_revision: lane.observation_revision }
+        await control.observed(lane_key, options.actor_id, lease.fence, snapshot.ready)
         await reconcile()
         for (const fight of transition.resync_fights) await actor.send({ type: 'packet/fight_resync', fight })
         if (state.last_packet?.type === 'packet/characters' && snapshot.ready)
@@ -202,14 +192,10 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
       },
       report_failure: options.report_failure,
     })
-    const invalidate_execution = () => {
-      recovered = true
-      actor.disconnect()
-    }
     const locomotion = create_actor_locomotion({
       context: gameplay_context,
       available: () => !stopped && actor.state().status === 'ready',
-      admit: () => journal.admit('sign'),
+      admit: admit_signature,
       send: actor.send,
       report_failure: options.report_failure,
       idle_lane: async () => {
@@ -230,22 +216,15 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
     })
     const status = create_status_sharer(store, bot, lease.fence, () => snapshot.ready, now, monotonic_now, actor.send)
     const duties = { store, control, bot, grants: connector_grants, share: status.share, snapshot: () => snapshot }
-    const collect = create_wallet_duties({ ...duties, report_failure: options.report_failure })
+    const retry_window = () => Math.floor(now() / config.refusal_retry_ms)
+    const collect = create_wallet_duties({ ...duties, retry_window, report_failure: options.report_failure })
     return {
       bot,
       lease,
       actor,
       share_status: () => status.share().catch(options.report_failure),
-      get sdk() {
-        return sdk
-      },
-      recovered: invalidate_execution,
-      refresh_execution: () => {
-        if (!recovered) return
-        if (!snapshot.ready) throw new Error('needs_resync')
-        sdk = build_sdk()
-        recovered = false
-      },
+      sdk,
+      reconcile_effect,
       add_grant: (grant_id: string) => {
         connector_grants.add(grant_id)
       },
@@ -255,7 +234,7 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
       },
       send_gameplay: async (packet: ClientPacket) => {
         // Rollback must survive a refused draft; the authenticated transport still owns delivery.
-        if (packet.type !== 'packet/fight_resync') await journal.admit('prepare')
+        if (packet.type !== 'packet/fight_resync') await lifecycle.admit()
         return actor.send(packet)
       },
       ...locomotion,
@@ -317,7 +296,6 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
     const [sampled_at, lane] = [monotonic_now(), await store.read<Lane>(command.lane_key)] // Stamped before its reads.
     return observation_reply({ ...session_context(session, command), snapshot, balance }, session.actor, async () => ({
       ...(await owned_run_observation(store, lane, command)),
-      decision_revision: lane?.decision_revision,
       event_fence: session.lease.fence,
       sampled_at,
     }))
@@ -331,27 +309,12 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
     now: monotonic_now(),
     freshness_ms: options.observation_freshness_ms,
   })
-  const reconcile_receipt = async (session: Session) => {
-    if (await session.sdk.recover_pending_transaction()) session.recovered()
-  }
   const recover_envelope = async (session: Session, lane: Lane) => {
     const envelope = lane.pending!
     const original = await store.read<Command>(`command:${envelope.command_id}`)
     if (!original || original.grant_id !== envelope.grant_id) throw new Error('PENDING_COMMAND_MISSING')
     session.bind(original)
-    if (envelope.phase === 'submitting') {
-      await reconcile_receipt(session)
-      return
-    }
-    // These local phases never crossed submission. Discard them, never replay a signed action.
-    await abandon_unsubmitted(
-      store,
-      { command: original, actor_id: options.actor_id, fence: session.lease.fence },
-      envelope.digest,
-      envelope.phase,
-      now()
-    )
-    session.recovered()
+    await session.sdk.recover_pending_transaction()
   }
 
   const bind_execution = (session: Session, command: Command, lane: Lane, balance: GameplayContext['balance']) => {
@@ -387,7 +350,6 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
       const ready = await ready_gameplay_command(store, config, binding, context, now())
       if (!ready) return
       if (session.actor.state().status !== 'ready') throw new Error('needs_resync')
-      session.refresh_execution()
       bind_execution(session, ready, lane, balance)
       if (!(await session.walk())) return
       await execute_gameplay({ ...session_context(session, ready), sdk: session.sdk, send: session.send_gameplay })
@@ -398,6 +360,7 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
   }
   /** One queue pass; a direct command that took the signing slot executes in that same turn. */
   const process_lane = async (key: string) => {
+    await sessions.get(key)?.reconcile_effect()
     const direct = await ask_lane(key)
     if (direct) await process_command(direct)
   }
@@ -419,13 +382,7 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
             await session.actor.connect()
             if (session.actor.state().status === 'ready') await apply_actor_watches(session.actor, command)
           },
-          context: {
-            ...session_context(session, {
-              ...command,
-              observation_revision: session.snapshot().observation_revision,
-            }),
-            balance,
-          },
+          context: { ...session_context(session, command), balance },
         }
       },
     })
@@ -443,9 +400,6 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
     command: async (key) => {
       const command = await store.read<Command>(key)
       if (!command || !has_pending_work(key, command)) return
-      // Only a retained envelope can resolve uncertainty; without one the outcome stays uncertain.
-      const lane = command.status === 'uncertain' ? await store.read<Lane>(command.lane_key) : null
-      if (command.status === 'uncertain' && lane?.pending?.command_id !== command.id) return
       await process_command(command)
     },
   }
@@ -544,8 +498,6 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
       fingerprint: '',
       kind: 'observe',
       payload,
-      decision_revision: 0,
-      observation_revision: 0,
       status: 'accepted',
     }
     const slept = asleep_since.get(command.lane_key)

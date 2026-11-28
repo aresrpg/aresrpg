@@ -67,7 +67,6 @@ describe('fight planning', () => {
         indexing_lag: 0,
         observed_at: 4_000,
         clock: { chain_ms: 4_000, observed_at: 4_000 },
-        observation_revision: 0,
         characters: [
           {
             id: character_id,
@@ -150,18 +149,6 @@ describe('fight planning', () => {
 })
 
 describe('combat runtime', () => {
-  test('an uncertain combat child never admits a replacement transaction', async () => {
-    const f = await combat_fixture()
-    await f.tick()
-    const command = await f.get_command()
-    await put(f.store, `command:${command.id}`, { ...command, status: 'uncertain', error: 'fixture failure' })
-    await f.tick()
-    await f.tick()
-    expect(await f.get_run()).toMatchObject({ status: 'awaiting_ai', actions_started: 1, issue: 'command_uncertain' })
-    expect(await f.store.scan_keys('command:', 10)).toHaveLength(1)
-    expect((await f.store.read<Lane>(f.key))!.active_command).toBe(command.id)
-  })
-
   test('one autonomous fight selects ready, lethal turn and settlement through existing SDK doors and twin', async () => {
     const f = await combat_fixture()
     const fight = create_fight({ state: placement(), mode: 'local', seed: 91n })
@@ -278,8 +265,6 @@ describe('gameplay', () => {
         fingerprint: 'fingerprint',
         kind: 'fight_turn',
         payload,
-        decision_revision: 1,
-        observation_revision: 7,
         status: 'accepted',
       },
       snapshot: {
@@ -294,7 +279,6 @@ describe('gameplay', () => {
         fights: { [fight_id]: row },
         clock: { chain_ms: 63_000, observed_at: 63_000 },
         observed_at: 63_000,
-        observation_revision: 7,
         ready: true,
         frozen: false,
         indexing_lag: 0,
@@ -382,7 +366,7 @@ describe('gameplay', () => {
     expect(writes).toBe(0)
   })
 
-  test('refuses stale snapshot, checkpoint, clock, revision and disconnected/frozen state', () => {
+  test('refuses stale snapshot, checkpoint, clock and disconnected/frozen state', () => {
     const context = fixture()
     const stale = { ...context.snapshot, observed_at: 58_000 }
     const bad_snapshots = [
@@ -393,7 +377,6 @@ describe('gameplay', () => {
       { ...context.snapshot, clock: null },
       { ...context.snapshot, clock: { chain_ms: 63_000, observed_at: 58_000 } },
       { ...context.snapshot, clock: { chain_ms: 63_000.5, observed_at: 63_000 } },
-      { ...context.snapshot, observation_revision: 8 },
       { ...context.snapshot, observed_at: 64_000 },
     ]
     for (const snapshot of bad_snapshots) expect(() => plan_of({ ...context, snapshot })).toThrow('needs_resync')

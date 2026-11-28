@@ -75,7 +75,11 @@ export interface SuiTransport {
       cursor?: string | null
       hasNextPage?: boolean
     }>
-    getObjects: NonNullable<ExecutionCore['getObjects']>
+    getObjects: (input: {
+      objectIds: string[]
+      include?: { json?: boolean; previousTransaction?: boolean }
+      signal?: AbortSignal
+    }) => Promise<{ objects: FetchedObject[] }>
     simulateTransaction: (input: { transaction: Uint8Array; include?: object }) => Promise<Receipt>
     executeTransaction: ExecutionCore['executeTransaction']
     waitForTransaction: ExecutionCore['waitForTransaction']
@@ -416,11 +420,9 @@ export function SDK({
     await prepare_transaction(tx, sender, { budget })
     let signed: Awaited<ReturnType<TransactionSigner>>
     try {
-      await execution.before_sign(await tx.build(), String(tx.getData().gasData.budget ?? ''), { include, gas_scope })
       before_sign?.()
       signed = await sign(tx, before_sign)
     } catch (error) {
-      if (transaction_journal) throw new Error('[sdk] durable transaction requires reconciliation', { cause: error })
       throw transaction_resolution_error(error)
     }
     return execute_signed(signed.bytes, signed.signature, { include, gas_scope })

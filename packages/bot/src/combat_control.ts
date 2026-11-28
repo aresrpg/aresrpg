@@ -8,7 +8,7 @@ import type { ActorSnapshot } from './actor_snapshot.ts'
 import { gameplay_observation_ready } from './gameplay_context.ts'
 import { parse_combat_profile, validate_profile_character } from './combat_profile.ts'
 
-type Live = ActorSnapshot & { decision_revision: number; sampled_at: number; status?: string }
+type Live = ActorSnapshot & { sampled_at: number; status?: string }
 const observed_character = (live: Live, character_id: string): CharacterRow => {
   const character = live.characters.find(({ id }) => id === character_id)
   if (!character) throw new Error('character_authority_mismatch')
@@ -31,7 +31,6 @@ export const create_combat_control = (config: BotConfig, observe: Observe) => {
       valid: unavailable_spells.length === 0,
       unavailable_spells,
       profile,
-      observation_revision: live.observation_revision,
     }
   }
   return { validate_combat_profile }

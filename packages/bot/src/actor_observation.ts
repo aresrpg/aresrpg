@@ -123,7 +123,7 @@ export const observation_reply = async (
       Record<string, unknown>
     >
   const busy = view === 'market' ? await watch_market(actor, context) : null
-  return { ...(busy ?? actor_observation(context)), observation_revision: context.snapshot.observation_revision }
+  return busy ?? actor_observation(context)
 }
 
 /** A stored run of a retired shape holds no script: it is still listed, without an objective. */

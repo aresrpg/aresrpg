@@ -148,9 +148,8 @@ test('S19 owner return needs the proven session and reviewed wallet, fences ever
     command_id: 'step',
     grant_id: 'grant',
     digest: 'digest',
-    phase: 'submitting' as const,
     bytes: 'cmV0YWluZWQ=',
-    gas_budget_mist: '10',
+    signatures: [],
   }
   const pure = begin_owner_return(
     fixture_bot,
@@ -200,9 +199,9 @@ test('S12 S13 only public codes leave the service: command errors, reports and t
     'command_failed'
   )
   expect([
-    public_command_error('uncertain', 'Error: connection lost'),
+    public_command_error('executing', 'Error: connection lost'),
     public_command_error('completed', undefined),
-  ]).toEqual(['command_uncertain', undefined])
+  ]).toEqual(['command_executing', undefined])
   const shown = public_command({
     id: 'c',
     status: 'failed',

@@ -47,7 +47,6 @@ export const begin_owner_return = (
       paused: true,
       needs_resync: true,
       ...cleared_run,
-      decision_revision: lane.decision_revision + 1,
     },
     now
   )
@@ -79,7 +78,7 @@ export const complete_owner_return = (
   const next: Bot = { ...bot, status: 'ready' }
   return {
     bot: next,
-    lane: { ...lane, paused: false, needs_resync: true, decision_revision: lane.decision_revision + 1 },
+    lane: { ...lane, paused: false, needs_resync: true },
     result: { bot: public_bot(next), phase: 'complete' },
   }
 }

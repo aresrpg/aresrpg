@@ -252,8 +252,6 @@ describe('planning failure', () => {
     await control.observed(key, 'actor', lease.fence, true)
     const run = await control.start_behavior(f.grant, {
       idempotency_key: 'diagnostic',
-      decision_revision: 0,
-      observation_revision: 1,
       script: {
         version: '1',
         objective: { title: 'Gather' },
@@ -320,10 +318,6 @@ describe('planning failure', () => {
       [
         `Error: [sdk] transaction 6ccMkZqMcNBX8JLVKA55j38QooMgVCxxvztgYxQbsY3e failed on-chain: ${abort}`,
         'chain_failed:fight_close_1712',
-      ],
-      [
-        'Error: [sdk] transaction outcome unknown: 6ccMkZ; check this transaction before trying again',
-        'outcome_unknown',
       ],
       // A settled receipt keeps the chain's own words, with no SDK prefix: it ran, so its gas was spent.
       [abort, 'chain_failed:fight_close_1712'],
@@ -416,23 +410,20 @@ describe('planning failure', () => {
     expect(decision).toMatchObject({ state: 'action', action: { kind: 'gather' }, node: 'root/1' })
     await f.runtime.stop()
   })
-  test('a refusal that spent no gas is tried again after the retry delay; a gas-spending failure is not', async () => {
-    for (const [spent, retried] of [
-      [false, 'active'],
-      [true, 'waiting'],
-    ] as const) {
+  test('a failed command is tried again after the retry delay, whether or not it spent gas', async () => {
+    for (const spent of [false, true]) {
       const f = await fixture()
       await run_tick(f.input)
       const command = (await f.store.read<Command>(`command:${(await f.get_run()).last_command_id}`))!
       // As the executor leaves each failure: refused before submission, or settled from an aborted receipt.
-      const failure = spent ? { result: { digest: 'd', gas_mist: '5' } } : { refused_at: f.clock.now }
+      const failure = { ended_at: f.clock.now, ...(spent ? { result: { digest: 'd', gas_mist: '5' } } : {}) }
       await put(f.store, `command:${command.id}`, { ...command, status: 'failed', error: 'MoveAbort', ...failure })
       // The slot is free again, and the lease renewed as the live actor does on every tick.
       const lease_until = f.clock.now + 2 * f.options.config.refusal_retry_ms
       await put(f.store, f.key, { ...(await f.store.read<Lane>(f.key))!, active_command: null, lease_until })
       const tick = async (now: number) => run_tick({ ...f.input, now, run: await f.get_run() })
       await expect(tick(f.clock.now + f.options.config.refusal_retry_ms - 1)).resolves.toBe('waiting')
-      await expect(tick(f.clock.now + f.options.config.refusal_retry_ms)).resolves.toBe(retried)
+      await expect(tick(f.clock.now + f.options.config.refusal_retry_ms)).resolves.toBe('active')
       await f.runtime.stop()
     }
   })

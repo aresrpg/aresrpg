@@ -11,8 +11,6 @@ const fields: Readonly<Record<string, readonly string[]>> = {
     'actor_id',
     'fence',
     'lease_until',
-    'decision_revision',
-    'observation_revision',
     'paused',
     'execution_busy',
     'runs',

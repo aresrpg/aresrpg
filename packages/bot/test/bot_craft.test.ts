@@ -191,7 +191,7 @@ describe('behavior profession', () => {
 })
 
 describe('profession', () => {
-  test('craft uses one canonical stack plan, excludes listings and rejects stale revisions', () => {
+  test('craft uses one canonical stack plan, and excludes listings', () => {
     const context = profession_context()
     const inputs = Object.entries(recipe.inputs).map(([item_type, amount], index) =>
       item(item_type, amount, 30 + index)
@@ -208,13 +208,6 @@ describe('profession', () => {
     expect(plan_of({ ...context, snapshot: holding, command: { ...context.command, ...action } })).toMatchObject({
       input: { existing: made.id },
     })
-    expect(() =>
-      plan_of({
-        ...context,
-        snapshot: { ...snapshot, observation_revision: 2 },
-        command: { ...context.command, ...action },
-      })
-    ).toThrow('needs_resync')
     const listed = { ...snapshot, inventory: { ...snapshot.inventory, listings: [{ id: inputs[0]!.id }] as never } }
     expect(() => plan_of({ ...context, snapshot: listed, command: { ...context.command, ...action } })).toThrow(
       'ingredients_required'
@@ -231,8 +224,6 @@ describe('profession sdk', () => {
     await control.observed(lane_key, 'actor', lease.fence, true)
     const started = await control.start_behavior(f.grant, {
       idempotency_key: 'gather-craft',
-      decision_revision: 0,
-      observation_revision: 1,
       script: {
         version: '1',
         objective: { title: 'Gather, then craft' },
@@ -322,7 +313,6 @@ describe('profession sdk', () => {
       const run = (await f.store.read<BehaviorRun>(`behavior:${started.id}`))!
       const snapshot = {
         ...source.snapshot,
-        observation_revision: revision,
         characters:
           revision === 1 ? source.snapshot.characters : [{ ...character, at_ms: 1, jobs: { [resource.job]: '1' } }],
         zones:
@@ -347,10 +337,10 @@ describe('profession sdk', () => {
         ...source,
         address: f.bot.address,
         snapshot,
-        command: { ...source.command, observation_revision: revision },
+        command: { ...source.command },
       }
       // The previous signature's effect must be observed before the tree advances.
-      await reconcile_action(f.store, lane_key, 'actor', lease.fence, context, f.clock.now)
+      await reconcile_action(f.store, lane_key, 'actor', lease.fence, context, 30000, f.clock.now)
       await run_tick({
         store: f.store,
         config: f.options.config,

@@ -170,8 +170,9 @@ type Definition = Readonly<Record<string, unknown>>
 type Seat = Readonly<{
   fighter_idx: string
   character_id: string
-  spells: readonly Readonly<{ name: string; definition: Definition }>[]
-  weapon: Definition | null
+  /** Present only on the seat whose turn it is. */
+  spells?: readonly Readonly<{ name: string; definition: Definition }>[]
+  weapon?: Definition | null
 }>
 type Knowledge = Readonly<{
   professions?: ReturnType<typeof profession_knowledge>
@@ -241,7 +242,16 @@ export const gameplay_knowledge = (
       const seats = owned_seats(context, checkpoint)
       if (seats.length === 0) return []
       const active = checkpoint.contract.queue[Number(checkpoint.contract.turn_ptr)]
-      return [[id, { checkpoint_id: fight_checkpoint_id(row), active_fighter_idx: active?.toString() ?? null, seats }]]
+      // Only the seat whose turn it is can act, so only that seat carries its weapon and spell definitions:
+      // a team of four in one fight otherwise made every status tens of kilobytes that nothing could use.
+      const told = seats.map((seat) =>
+        seat.fighter_idx === active?.toString()
+          ? seat
+          : { fighter_idx: seat.fighter_idx, character_id: seat.character_id }
+      )
+      return [
+        [id, { checkpoint_id: fight_checkpoint_id(row), active_fighter_idx: active?.toString() ?? null, seats: told }],
+      ]
     })
   )
   return {

@@ -177,14 +177,12 @@ describe('actor runtime', () => {
     const original: Command = {
       id: 'original',
       kind: 'fight_turn',
-      status: 'uncertain',
+      status: 'executing',
       grant_id: f.grant.id,
       bot_id: f.bot.id,
       lane_key,
       fingerprint: 'original',
       payload: {},
-      decision_revision: lane.decision_revision,
-      observation_revision: lane.observation_revision,
     }
     await put(f.store, 'command:original', original)
     await put(f.store, lane_key, {
@@ -194,10 +192,8 @@ describe('actor runtime', () => {
         command_id: original.id,
         grant_id: f.grant.id,
         digest: 'fixture-unresolved',
-        phase: 'submitting',
         bytes: Buffer.from([1, 2, 3]).toString('base64'),
         signatures: ['fixture-signature'],
-        gas_budget_mist: '100',
       },
     })
     f.clock.now += 1
@@ -206,7 +202,7 @@ describe('actor runtime', () => {
     await f.runtime.settle()
     expect(waiting).toMatchObject({ ready: true })
     expect(await f.store.scan_keys('command:', 100)).toEqual(['command:original'])
-    expect((await f.store.read<Command>('command:original'))!.status).toBe('uncertain')
+    expect((await f.store.read<Command>('command:original'))!.status).toBe('executing')
     expect((await f.store.read<Lane>(lane_key))!.pending!.command_id).toBe('original')
     expect(f.sockets).toHaveLength(1)
     await f.runtime.stop()
@@ -316,8 +312,7 @@ describe('actor runtime', () => {
       expect(JSON.stringify(status)).not.toContain('null')
       const zones = (await f.observe({ view: 'zones', nearby: true })) as Record<string, unknown>
       expect(zones).toMatchObject({ view: 'zones', zones: [] })
-      for (const key of ['runs', 'characters', 'planning_context', 'decision_revision'])
-        expect(zones).not.toHaveProperty(key)
+      for (const key of ['runs', 'characters', 'planning_context']) expect(zones).not.toHaveProperty(key)
     } finally {
       await f.runtime.stop()
     }
@@ -547,8 +542,6 @@ describe('status sharer', () => {
         return f.control.start_behavior(f.grant, {
           idempotency_key,
           script,
-          decision_revision: 0,
-          observation_revision: 1,
         })
       },
       /** The status this share sent to the owner, or null when it sent none. */

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available
 // © 2026 Sceat — All rights reserved. See LICENSE.
-// The transaction lifecycle: the envelope phases a signed command crosses, its gas, its certified
-// outcome, a proven conflict and the reconciliation that frees the wallet's signing slot.
+// The transaction lifecycle: the one check before a signature, the sent envelope, its gas, its certified
+// outcome, a release without a receipt and the reconciliation that frees the wallet's signing slot.
 import { expect, test } from 'bun:test'
 import type { CharacterRow } from '@aresrpg/protocol'
 import type { Receipt } from '@aresrpg/sdk/cache'
-import { Transaction, TransactionDataBuilder } from '@mysten/sui/transactions'
+import { TransactionDataBuilder } from '@mysten/sui/transactions'
 
-import { gas, captured } from '../../sdk/test/helpers/transaction_conflict.ts'
 import { action_projected, reconcile_action } from '../src/action_reconciliation.ts'
 import { empty_snapshot } from '../src/actor_snapshot.ts'
 import { create_control_service, empty_lane, lane_key_for, type Command, type Lane } from '../src/control.ts'
 import type { Grant } from '../src/model.ts'
-import { abandon_unsubmitted, create_transaction_lifecycle } from '../src/transaction_lifecycle.ts'
+import { record_command_failure } from '../src/run_runtime.ts'
+import { create_transaction_lifecycle } from '../src/transaction_lifecycle.ts'
 
 import { fixture_bot, fixture_config, grant_of, memory_store, put } from './fixture.ts'
 
@@ -28,8 +28,6 @@ const ledger = async (bytes = new Uint8Array([1, 2, 3]), patch: Partial<Command>
     fingerprint: 'fixture',
     kind: 'fight_turn',
     payload: {},
-    decision_revision: 1,
-    observation_revision: 1,
     status: 'accepted',
     ...patch,
   }
@@ -41,8 +39,6 @@ const ledger = async (bytes = new Uint8Array([1, 2, 3]), patch: Partial<Command>
     actor_id: 'actor',
     fence: 1,
     lease_until: 10000,
-    decision_revision: 1,
-    observation_revision: 1,
     observed_at: 1000,
     needs_resync: false,
     active_command: command.id,
@@ -55,12 +51,12 @@ const ledger = async (bytes = new Uint8Array([1, 2, 3]), patch: Partial<Command>
     () => 1000
   )
   const digest = TransactionDataBuilder.getDigestFromBytes(bytes)
-  const prepared = { digest, bytes, gas_budget_mist: '100' }
-  const signed = { ...prepared, signatures: ['fixture-signature-not-usable'] }
+  const signed = { digest, bytes, signatures: ['fixture-signature-not-usable'] }
+  const record = { digest, phase: 'submitted' as const }
   const lane = async () => (await store.read<Lane>(lane_key))!
   const stored = async () => (await store.read<Command>('command:command'))!
   const binding = { command, actor_id: 'actor', fence: 1 }
-  return { store, grant, command, journal, prepared, signed, lane_key, lane, stored, binding }
+  return { store, grant, command, journal, signed, record, lane_key, lane, stored, binding }
 }
 const receipt_of = (
   digest: string,
@@ -78,29 +74,28 @@ const receipt_of = (
   return (success ? { Transaction: result } : { FailedTransaction: result }) as Receipt
 }
 
-test('S20 bytes and gas are fixed before signing: changed bytes, an expired fence, a pause or a takeover cannot advance the envelope', async () => {
+test('S20 one check gates the signature and one record holds what was sent: a pause, a takeover or a second envelope is refused', async () => {
   const f = await ledger()
-  await f.journal.admit('prepare')
-  await f.journal.prepared(f.prepared)
-  expect([await f.store.read<Grant>('grant:grant'), (await f.lane()).pending!.bytes]).toEqual([
-    f.grant,
-    Buffer.from(f.prepared.bytes).toString('base64'),
-  ])
-  await expect(f.journal.signed({ ...f.signed, bytes: new Uint8Array([9]) })).rejects.toThrow('envelope_changed')
+  await f.journal.admit()
   const lane = await f.lane()
+  await put(f.store, f.lane_key, { ...lane, paused: true })
+  await expect(f.journal.admit()).rejects.toThrow('execution_not_authorized')
+  await expect(f.journal.sent(f.signed)).rejects.toThrow('execution_not_authorized')
   await put(f.store, f.lane_key, { ...lane, actor_id: 'takeover', fence: 2 })
-  await expect(f.journal.signed(f.signed)).rejects.toThrow('actor_fenced')
-  expect((await f.lane()).pending!.phase).toBe('prepared')
+  await expect(f.journal.sent(f.signed)).rejects.toThrow('actor_fenced')
+  expect([(await f.lane()).pending, (await f.stored()).status]).toEqual([null, 'accepted'])
   await put(f.store, f.lane_key, lane)
-  await f.journal.signed(f.signed)
-  await put(f.store, f.lane_key, { ...lane, pending: (await f.lane()).pending, paused: true })
-  await expect(f.journal.mark_submitting(f.signed)).rejects.toThrow('execution_not_authorized')
-  expect((await f.journal.read())!.phase).toBe('signed')
-  await put(f.store, f.lane_key, { ...(await f.lane()), paused: false })
-  await f.journal.mark_submitting(f.signed)
-  expect(await f.journal.read()).toMatchObject({ digest: f.prepared.digest, phase: 'submitting' })
-  await expect(f.journal.prepared(f.prepared)).rejects.toThrow('unresolved_envelope')
-  await expect(f.journal.mark_submitting(f.signed)).rejects.toThrow('envelope_transition_conflict')
+  await f.journal.sent(f.signed)
+  expect([await f.store.read<Grant>('grant:grant'), (await f.stored()).status]).toEqual([f.grant, 'executing'])
+  expect(await f.journal.read()).toEqual({
+    digest: f.signed.digest,
+    bytes: f.signed.bytes,
+    signatures: f.signed.signatures,
+    include: undefined,
+    gas_scope: undefined,
+    gas_payer: undefined,
+  })
+  await expect(f.journal.sent(f.signed)).rejects.toThrow('unresolved_envelope')
   await put(f.store, f.lane_key, { ...(await f.lane()), actor_id: 'other', fence: 2 })
   await expect(f.journal.read()).rejects.toThrow('actor_fenced')
   // Two pods and two bot ids of one address share one signing lease.
@@ -111,55 +106,43 @@ test('S20 bytes and gas are fixed before signing: changed bytes, an expired fenc
   )
 })
 
-test('S23 the gas budget is a positive u64 and no allowance is kept beside it', async () => {
-  for (const gas_budget_mist of ['0', '-1', '1.5', '01', 'NaN', '18446744073709551616']) {
-    const f = await ledger()
-    await expect(f.journal.prepared({ ...f.prepared, gas_budget_mist })).rejects.toThrow('invalid_gas_budget')
-    expect([(await f.lane()).pending, await f.store.read<Grant>('grant:grant')]).toEqual([null, f.grant])
-  }
-})
-
 test('S23 an incomplete outcome rolls back; a negative net rebate is kept; a settled command is told without its receipt', async () => {
   const f = await ledger()
-  await f.journal.prepared({ ...f.prepared, gas_budget_mist: '100000000000' })
-  expect((await f.journal.read())!.gas_budget_mist).toBe('100000000000')
+  await f.journal.sent(f.signed)
   const incomplete = {
     Transaction: {
-      digest: f.prepared.digest,
+      digest: f.signed.digest,
       effects: { gasUsed: { computationCost: '20', storageCost: '5', storageRebate: '2' } },
     },
   }
-  await expect(f.journal.settled(incomplete, { ...f.prepared, phase: 'submitted' })).rejects.toThrow(
-    'receipt_outcome_missing'
-  )
+  await expect(f.journal.settled(incomplete, f.record)).rejects.toThrow('receipt_outcome_missing')
   expect([(await f.lane()).pending!.digest, (await f.stored()).status, (await f.stored()).receipt]).toEqual([
-    f.prepared.digest,
+    f.signed.digest,
     'executing',
     undefined,
   ])
-  const rebated = receipt_of(f.prepared.digest, true, '100')
-  await f.journal.settled(rebated, { ...f.prepared, phase: 'submitted' })
+  const rebated = receipt_of(f.signed.digest, true, '100')
+  await f.journal.settled(rebated, f.record)
   expect(await f.stored()).toMatchObject({ receipt: rebated, status: 'completed', result: { gas_mist: '-75' } })
   expect(await f.store.read<Grant>('grant:grant')).toEqual(f.grant)
   // A settled command is told by digest and outcome, never by its receipt body.
   const reported = await create_control_service(f.store, fixture_config, 60000, () => 1000).status(f.grant, 'command')
-  expect(reported).toMatchObject({ status: 'completed', result: { digest: f.prepared.digest, success: true } })
+  expect(reported).toMatchObject({ status: 'completed', result: { digest: f.signed.digest, success: true } })
   expect(['receipt' in reported, JSON.stringify(reported).includes('gasUsed')]).toEqual([false, false])
 })
 
 test('S21 a revoked grant signs nothing more, yet a certified failure settles once, charges its gas and keeps a resync; success always reconciles', async () => {
   const f = await ledger()
-  await f.journal.prepared(f.prepared)
-  await f.journal.signed(f.signed)
+  await f.journal.sent(f.signed)
   await put(f.store, 'grant:grant', { ...f.grant, revoked: true, budget_mist: '0' })
-  await expect(f.journal.admit('submit')).rejects.toThrow('invalid_token')
-  const failed = receipt_of(f.prepared.digest, false)
-  const pending = { ...(await f.journal.read())!, phase: 'submitted' as const }
-  await f.journal.settled(failed, pending)
-  await f.journal.settled(failed, pending)
+  await expect(f.journal.admit()).rejects.toThrow('invalid_token')
+  const failed = receipt_of(f.signed.digest, false)
+  await f.journal.settled(failed, f.record)
+  await f.journal.settled(failed, f.record)
   expect(await f.stored()).toMatchObject({
     receipt: failed,
     status: 'failed',
+    ended_at: 1000,
     error: 'fixture Move abort',
     result: { gas_mist: '23', success: false },
   })
@@ -167,14 +150,9 @@ test('S21 a revoked grant signs nothing more, yet a certified failure settles on
   for (const success of [false, true])
     for (const needs_resync of [false, true]) {
       const g = await ledger()
-      await g.journal.prepared(g.prepared)
-      await g.journal.signed(g.signed)
-      await g.journal.mark_submitting(g.signed)
+      await g.journal.sent(g.signed)
       await put(g.store, g.lane_key, { ...(await g.lane()), needs_resync })
-      await g.journal.settled(receipt_of(g.prepared.digest, success, '2', { message: 'Move abort' }), {
-        ...g.signed,
-        phase: 'submitted',
-      })
+      await g.journal.settled(receipt_of(g.signed.digest, success, '2', { message: 'Move abort' }), g.record)
       expect(await g.lane()).toMatchObject({
         needs_resync: success || needs_resync,
         pending: null,
@@ -183,10 +161,9 @@ test('S21 a revoked grant signs nothing more, yet a certified failure settles on
     }
   // A duplicate settlement rechecks the fence atomically after its outer lane read.
   const d = await ledger()
-  await d.journal.prepared(d.prepared)
-  const aborted = receipt_of(d.prepared.digest, false, '0', 'aborted')
-  const record = { ...d.prepared, phase: 'submitted' as const }
-  await d.journal.settled(aborted, record)
+  await d.journal.sent(d.signed)
+  const aborted = receipt_of(d.signed.digest, false, '0', 'aborted')
+  await d.journal.settled(aborted, d.record)
   const lane = await d.lane()
   const racing = {
     ...d.store,
@@ -201,60 +178,25 @@ test('S21 a revoked grant signs nothing more, yet a certified failure settles on
     () => d.binding,
     () => 1000
   )
-  await expect(lifecycle.settled(aborted, record)).rejects.toThrow('actor_fenced')
+  await expect(lifecycle.settled(aborted, d.record)).rejects.toThrow('actor_fenced')
 })
 
-test('S22 unsubmitted work is cancelled only by its live fence and digest: prepared evidence fails the command, signed evidence races submission once', async () => {
-  const f = await ledger()
-  await f.journal.prepared(f.prepared)
-  await expect(abandon_unsubmitted(f.store, f.binding, 'another-digest', 'prepared', 1000)).rejects.toThrow(
-    'envelope_transition_conflict'
-  )
-  await expect(abandon_unsubmitted(f.store, f.binding, f.prepared.digest, 'prepared', 10001)).rejects.toThrow(
-    'actor_fenced'
-  )
-  await abandon_unsubmitted(f.store, f.binding, f.prepared.digest, 'prepared', 1000)
-  expect(await f.stored()).toMatchObject({
-    fingerprint: f.command.fingerprint,
-    status: 'failed',
-    error: 'preparation_abandoned',
-  })
-  expect(await f.lane()).toMatchObject({ pending: null, active_command: null, needs_resync: true })
-  await expect(f.journal.signed(f.signed)).rejects.toThrow('command_not_active')
-  await expect(f.journal.mark_submitting(f.signed)).rejects.toThrow('command_not_active')
-  for (const phase of ['signed', 'submitting'] as const) {
-    const g = await ledger()
-    await g.journal.prepared(g.prepared)
-    await g.journal.signed(g.signed)
-    if (phase === 'submitting') await g.journal.mark_submitting(g.signed)
-    await expect(abandon_unsubmitted(g.store, g.binding, g.prepared.digest, 'prepared', 1000)).rejects.toThrow(
-      'envelope_transition_conflict'
-    )
-    expect((await g.lane()).pending!.phase).toBe(phase)
-  }
-})
-
-test('S22 a signed envelope is consumed once: by its cancellation or by its submission, whichever wins', async () => {
-  for (const first of ['cancel', 'submit'] as const) {
-    const g = await ledger()
-    await g.journal.prepared(g.prepared)
-    await g.journal.signed(g.signed)
-    const cancel = () => abandon_unsubmitted(g.store, g.binding, g.prepared.digest, 'signed', 1000)
-    const submit = () => g.journal.mark_submitting(g.signed)
-    const winner = first === 'cancel' ? cancel() : submit()
-    const results = await Promise.allSettled([winner, winner.then(first === 'cancel' ? submit : cancel)])
-    expect([results.filter(({ status }) => status === 'fulfilled').length, (await g.stored()).fingerprint]).toEqual([
-      1,
-      g.command.fingerprint,
-    ])
-    if (first === 'cancel') {
-      expect([(await g.lane()).pending, (await g.stored()).status]).toEqual([null, 'cancelled'])
-      await expect(submit()).rejects.toThrow('command_not_active')
-    } else {
-      expect((await g.lane()).pending!.phase).toBe('submitting')
-      await expect(cancel()).rejects.toThrow('envelope_transition_conflict')
-    }
-  }
+test('S22 a command that fails before its transaction is sent is failed and frees the wallet; once sent it stays in flight with its envelope', async () => {
+  const bare = await ledger()
+  await record_command_failure(bare.store, bare.binding, new Error('execution_not_authorized'), undefined, 1000)
+  expect([(await bare.stored()).status, (await bare.stored()).ended_at, await bare.lane()]).toEqual([
+    'failed',
+    1000,
+    expect.objectContaining({ pending: null, active_command: null, needs_resync: true }),
+  ])
+  const sent = await ledger()
+  await sent.journal.sent(sent.signed)
+  await record_command_failure(sent.store, sent.binding, new Error('socket closed'), undefined, 1000)
+  expect([
+    (await sent.stored()).status,
+    (await sent.lane()).pending?.digest,
+    (await sent.lane()).active_command,
+  ]).toEqual(['executing', sent.signed.digest, sent.command.id])
   // One lifecycle follows the next command binding and never reopens a settled submission.
   const h = await ledger()
   let { command } = h
@@ -264,105 +206,42 @@ test('S22 a signed envelope is consumed once: by its cancellation or by its subm
     () => ({ command, actor_id: 'actor', fence: 1 }),
     () => 1000
   )
-  await lifecycle.prepared(h.prepared)
-  await lifecycle.signed(h.signed)
-  await lifecycle.mark_submitting(h.signed)
-  await lifecycle.settled(receipt_of(h.prepared.digest, false, '0', 'aborted'), { ...h.signed, phase: 'submitted' })
+  await lifecycle.sent(h.signed)
+  await lifecycle.settled(receipt_of(h.signed.digest, false, '0', 'aborted'), h.record)
   command = { ...command, id: 'next-command' }
   await put(h.store, `command:${command.id}`, command)
   await put(h.store, h.lane_key, { ...(await h.lane()), active_command: command.id, latest_command: command.id })
-  await lifecycle.prepared(h.prepared)
+  await lifecycle.sent(h.signed)
   expect([(await h.lane()).pending!.command_id, await h.store.read('command:command')]).toEqual([command.id, null])
 })
 
-const conflicted = async () => {
-  const tx = new Transaction()
-  tx.setSender(captured.Transaction.effects.changedObjects[0]!.inputOwner.AddressOwner)
-  tx.setGasPayment([gas])
-  tx.setGasBudget(100)
-  tx.setGasPrice(1)
-  const f = await ledger(await tx.build())
-  await f.journal.prepared(f.prepared)
-  await f.journal.signed(f.signed)
-  await f.journal.mark_submitting(f.signed)
-  return { ...f, record: { digest: f.prepared.digest, phase: 'submitted' as const } }
-}
-test('S24 a certified conflict (captured mainnet receipt) fails the exact command once, keeps its proof and a stop; any mismatch clears nothing', async () => {
-  const f = await conflicted()
-  const lane = await f.lane()
-  await put(f.store, f.lane_key, { ...lane, paused: true })
+test('S24 a transaction sent twice without a receipt fails its command once and frees the wallet; a pause and a stop are kept', async () => {
+  const f = await ledger()
+  await f.journal.sent(f.signed)
+  await put(f.store, f.lane_key, { ...(await f.lane()), paused: true })
   await put(f.store, 'behavior:stopped', { status: 'stopped', issue: 'explicit_stop' })
-  await put(f.store, 'command:command', { ...(await f.stored()), run_id: 'stopped' })
   await put(f.store, 'grant:grant', { ...f.grant, revoked: true })
-  await f.journal.conflicted!(captured, f.record)
-  await f.journal.conflicted!(captured, f.record)
+  await f.journal.released(f.record)
+  await f.journal.released(f.record)
   expect(await f.stored()).toMatchObject({
     status: 'failed',
-    error: 'transaction_input_consumed',
-    result: { digest: f.prepared.digest, executed: false, conflicting_receipt: captured },
+    error: 'executed_without_receipt',
+    ended_at: 1000,
+    result: { digest: f.signed.digest },
   })
   expect((await f.stored()).receipt).toBeUndefined()
-  expect(await f.lane()).toMatchObject({
-    paused: true,
-    needs_resync: true,
-    pending: null,
-    active_command: null,
-    decision_revision: lane.decision_revision + 1,
-  })
+  expect(await f.lane()).toMatchObject({ paused: true, needs_resync: true, pending: null, active_command: null })
   expect(await f.store.read('behavior:stopped')).toEqual({ status: 'stopped', issue: 'explicit_stop' })
-  await expect(f.journal.conflicted!(captured, { ...f.record, digest: captured.Transaction.digest })).rejects.toThrow()
-  await put(f.store, f.lane_key, { ...(await f.lane()), fence: 2 })
-  await expect(f.journal.conflicted!(captured, f.record)).rejects.toThrow('actor_fenced')
-  // The gas coin last written by this very transaction proves it ran: the command ends without a receipt
-  // and the wallet is free to read the game and act again. Any other last writer proves nothing.
-  const ran = await conflicted()
-  const before = await ran.lane()
-  await expect(
-    ran.journal.executed!({ ...gas, previousTransaction: captured.Transaction.digest }, ran.record)
-  ).rejects.toThrow('transaction_execution_unproven')
-  expect((await ran.lane()).pending).not.toBeNull()
-  await ran.journal.executed!({ ...gas, previousTransaction: ran.prepared.digest }, ran.record)
-  await ran.journal.executed!({ ...gas, previousTransaction: ran.prepared.digest }, ran.record)
-  expect(await ran.stored()).toMatchObject({
-    status: 'failed',
-    error: 'executed_without_receipt',
-    result: { digest: ran.prepared.digest, executed: true },
-  })
-  expect(await ran.lane()).toMatchObject({
-    needs_resync: true,
-    pending: null,
-    active_command: null,
-    decision_revision: before.decision_revision + 1,
-  })
-  for (const mismatch of ['fence', 'lease', 'phase', 'command', 'grant', 'digest', 'active', 'proof'] as const) {
-    const g = await conflicted()
-    const current = await g.lane()
-    const proof = structuredClone(captured)
-    const pending = { ...current.pending! }
-    const corrupt = {
-      fence: () => ({ ...current, fence: 2 }),
-      lease: () => ({ ...current, lease_until: 999 }),
-      active: () => ({ ...current, active_command: 'other' }),
-      phase: () => ({ ...current, pending: { ...pending, phase: 'signed' } }),
-      command: () => ({ ...current, pending: { ...pending, command_id: 'other' } }),
-      grant: () => ({ ...current, pending: { ...pending, grant_id: 'other' } }),
-      digest: () => ({ ...current, pending: { ...pending, digest: captured.Transaction.digest } }),
-      proof: () => {
-        proof.Transaction.effects.changedObjects[0]!.inputDigest = captured.Transaction.digest
-        return current
-      },
-    }
-    await put(g.store, g.lane_key, corrupt[mismatch]())
-    await expect(g.journal.conflicted!(proof, g.record)).rejects.toThrow()
-    expect([mismatch, (await g.lane()).pending !== null, (await g.stored()).status]).toEqual([
-      mismatch,
-      true,
-      'executing',
-    ])
-  }
+  // Another digest releases nothing, and a process that lost the wallet writes nothing.
+  const g = await ledger()
+  await g.journal.sent(g.signed)
+  await g.journal.released({ ...g.record, digest: 'other' })
+  expect([(await g.lane()).pending?.digest, (await g.stored()).status]).toEqual([g.signed.digest, 'executing'])
+  await put(g.store, g.lane_key, { ...(await g.lane()), fence: 2 })
+  await expect(g.journal.released(g.record)).rejects.toThrow('actor_fenced')
 })
 
-test('8 a settled action frees the slot only once its own effect is projected, in either receipt order', async () => {
+test('8 a settled action frees the slot once its own effect is projected, in either receipt order, or after the retry delay', async () => {
   for (const projection_first of [true, false]) {
     const f = await ledger(undefined, {
       kind: 'world_search',
@@ -377,34 +256,31 @@ test('8 a settled action frees the slot only once its own effect is projected, i
       () => 1000
     )
     const control = create_control_service(f.store, fixture_config, 60000, () => 1000)
-    await journal.prepared(f.prepared)
-    await journal.signed(f.signed)
-    await journal.mark_submitting(f.signed)
+    await journal.sent(f.signed)
     const receipt = {
       Transaction: {
-        ...receipt_of(f.prepared.digest, true).Transaction!,
+        ...receipt_of(f.signed.digest, true).Transaction!,
         events: [
           { type: '0x1::zone::ZoneSearched', json: { world: 'test', zone_x: 0, zone_z: 0, seed: '7', fresh: true } },
         ],
       },
     } as Receipt
-    if (projection_first) await control.observed(f.lane_key, 'actor', 1, true, true)
-    await journal.settled(receipt, { ...f.signed, phase: 'submitted' })
-    if (!projection_first) await control.observed(f.lane_key, 'actor', 1, true, true)
-    // Unrelated changes and unchanged heartbeats are not domain proof.
-    await control.observed(f.lane_key, 'actor', 1, true, false)
+    if (projection_first) await control.observed(f.lane_key, 'actor', 1, true)
+    await journal.settled(receipt, f.record)
+    if (!projection_first) await control.observed(f.lane_key, 'actor', 1, true)
+    // An observation that does not show the effect is not proof of it.
+    await control.observed(f.lane_key, 'actor', 1, true)
     expect((await f.lane()).needs_resync).toBeTrue()
     const character = { id: '0x1', world: 'test', x: 3, z: 4, at_ms: 100 } as CharacterRow
     const snapshot = {
       ...empty_snapshot(),
       ready: true,
-      observation_revision: (await f.lane()).observation_revision,
       characters: [character],
     }
     const context = { address: fixture_bot.address, command, snapshot, now: 1000, freshness_ms: 60000 }
-    await reconcile_action(f.store, f.lane_key, 'actor', 1, context, 1000)
+    await reconcile_action(f.store, f.lane_key, 'actor', 1, context, 5000, 1000)
     const moved = { ...context, snapshot: { ...snapshot, characters: [{ ...character, at_ms: 101 }] } }
-    await reconcile_action(f.store, f.lane_key, 'actor', 1, moved, 1000)
+    await reconcile_action(f.store, f.lane_key, 'actor', 1, moved, 5000, 5999)
     expect((await f.lane()).needs_resync).toBeTrue()
     const zone = (seed: string, searched_at_ms: number) => ({
       'test:0:0': {
@@ -420,7 +296,16 @@ test('8 a settled action frees the slot only once its own effect is projected, i
     expect(
       action_projected(completed, receipt, { ...moved, snapshot: { ...moved.snapshot, zones: zone('8', 99) } })
     ).toBeFalse()
-    await reconcile_action(f.store, f.lane_key, 'actor', 1, projected, 1000)
+    // An effect that never shows is waited for at most the retry delay: the wallet then acts on what it reads.
+    await reconcile_action(
+      f.store,
+      f.lane_key,
+      'actor',
+      1,
+      projection_first ? projected : moved,
+      5000,
+      projection_first ? 1000 : 6000
+    )
     expect(await f.lane()).toMatchObject({ needs_resync: false, reconciliation_command: null })
   }
 })

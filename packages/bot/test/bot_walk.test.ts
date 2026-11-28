@@ -307,8 +307,6 @@ describe('actor locomotion', () => {
           idempotency_key: 'walk',
           kind: 'world_search',
           payload: { character_id: character.id, world: 'nauvis', x: 1010, z: 1000 },
-          decision_revision: lane.decision_revision,
-          observation_revision: lane.observation_revision,
         })
         await runtime.wake(`command:${command.id}`)
         const packet = await first_position.promise

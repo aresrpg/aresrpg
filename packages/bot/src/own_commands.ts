@@ -47,11 +47,7 @@ export const create_own_sender = (
     if (players.length) await share()
     for (const grant of players) {
       try {
-        await control.accept(grant, {
-          ...own,
-          decision_revision: lane.decision_revision,
-          observation_revision: lane.observation_revision,
-        })
+        await control.accept(grant, own)
         return true
       } catch (error) {
         if (!NOT_THIS_GRANT.has(refusal(error))) throw error

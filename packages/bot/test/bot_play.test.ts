@@ -85,7 +85,6 @@ describe('loot boxes', () => {
   }
   test('opening refuses stale, foreign, listed, non-box and insufficient inventory', () => {
     const f = context()
-    expect(() => plan_of({ ...f, command: { ...f.command, observation_revision: 0 } })).toThrow('needs_resync')
     expect(() => plan_of({ ...f, snapshot: { ...f.snapshot, characters: [] } })).toThrow('authority')
     for (const patch of [
       { kiosk: id(90) },
@@ -176,7 +175,7 @@ describe('loot boxes', () => {
       })
     ).toBe(false)
     expect(action_projected(command, receipt, projected)).toBe(true)
-    expect(action_projected({ ...command, status: 'uncertain' }, receipt, projected)).toBe(false)
+    expect(action_projected({ ...command, status: 'failed' }, receipt, projected)).toBe(false)
     const c = claim_context()
     const collected = bind_action_baseline({ ...c.command, status: 'completed', result: { digest: 'C' } }, c)
     const reward = { ...item('aloe_vera', 50, 42), version: '3' }
@@ -220,7 +219,6 @@ describe('raise stats', () => {
   test('stat admission rejects stale observations, foreign/fight custody, unavailable points and unusable class-cost remainders', () => {
     const f = context()
     expect(() => plan_of({ ...f, snapshot: { ...f.snapshot, ready: false } })).toThrow('needs_resync')
-    expect(() => plan_of({ ...f, command: { ...f.command, observation_revision: 0 } })).toThrow('needs_resync')
     expect(() => plan_of({ ...f, snapshot: { ...f.snapshot, characters: [] } })).toThrow('authority')
     const change = (row: Partial<typeof character>) => ({
       ...f,
@@ -250,7 +248,7 @@ describe('raise stats', () => {
     expect(action_projected(command, receipt, observed(10, 5))).toBe(false)
     expect(action_projected(command, receipt, observed(10, 0))).toBe(true)
     expect(action_projected(command, { Transaction: { digest: 'other' } }, observed(10, 0))).toBe(false)
-    expect(action_projected({ ...command, status: 'uncertain' }, receipt, observed(10, 0))).toBe(false)
+    expect(action_projected({ ...command, status: 'failed' }, receipt, observed(10, 0))).toBe(false)
     expect(observed(10, 0).snapshot.characters[0]!.spells).toEqual(f.snapshot.characters[0]!.spells)
   })
 })
@@ -271,7 +269,6 @@ describe('raise spell', () => {
   test('spell admission rejects stale, foreign, fight-held, locked, capped and unaffordable upgrades', () => {
     const f = context()
     expect(() => plan_of({ ...f, snapshot: { ...f.snapshot, ready: false } })).toThrow('needs_resync')
-    expect(() => plan_of({ ...f, command: { ...f.command, observation_revision: 0 } })).toThrow('needs_resync')
     expect(() => plan_of({ ...f, snapshot: { ...f.snapshot, characters: [] } })).toThrow('authority')
     const change = (row: Partial<typeof character>) => ({
       ...f,

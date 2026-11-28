@@ -9,9 +9,8 @@ import { behavior_actor } from './behavior_plan.ts'
 import { empty_behavior_memory } from './behavior_tree.ts'
 import { MAX_WALLET_RUNS, released_run, run_hosted, run_key, run_live } from './run_ref.ts'
 
-type Revisions = Readonly<{ decision_revision: number; observation_revision: number }>
-type Start = Revisions & Readonly<{ idempotency_key: string; script: unknown }>
-type Replace = Revisions & Readonly<{ character_id: string; expected_revision: number; script: unknown }>
+type Start = Readonly<{ idempotency_key: string; script: unknown }>
+type Replace = Readonly<{ character_id: string; expected_revision: number; script: unknown }>
 /** A hero has one run, so its identity is the hero. Any live grant of the wallet's one verified
  * owner sees and manages it; the grant that set its tree is the authority it executes under. */
 const hero_run_id = (bot_id: string, character_id: string) => hash_secret(`${bot_id}:hero:${character_id}`)
@@ -31,20 +30,12 @@ export const create_behavior_control = (store: ControlStore, config: BotConfig, 
     if (!run) throw new Error('behavior_run_not_found')
     return run
   }
-  /** A hero takes its own slot beside its neighbours and never needs the signing queue idle.
-   * Wallet decisions still fence it; another hero's newer observation does not. */
-  const host = (retained: Lane | null, run: BehaviorRun, prior: BehaviorRun | null, revisions: Revisions): Lane => {
+  /** A hero takes its own slot beside its neighbours and never needs the signing queue idle. */
+  const host = (retained: Lane | null, run: BehaviorRun, prior: BehaviorRun | null): Lane => {
     if (!retained) throw new Error('needs_resync')
     const lane = { ...retained, ...released_run(retained, run.id) }
     if ([lane.paused, prior && unresolved(retained, prior)].some(Boolean)) throw new Error('bot_busy_or_paused')
-    if (
-      [
-        lane.lease_until <= now(),
-        lane.observed_at + config.observation_freshness_ms <= now(),
-        lane.decision_revision !== revisions.decision_revision,
-        lane.observation_revision < revisions.observation_revision,
-      ].some(Boolean)
-    )
+    if ([lane.lease_until <= now(), lane.observed_at + config.observation_freshness_ms <= now()].some(Boolean))
       throw new Error('needs_resync')
     if (Object.keys(lane.runs).length >= MAX_WALLET_RUNS) throw new Error('run_limit_reached')
     return { ...lane, runs: { ...lane.runs, [run.character_id]: run.id } }
@@ -104,7 +95,7 @@ export const create_behavior_control = (store: ControlStore, config: BotConfig, 
       // refusal names that: the wallet is neither busy nor paused, and waiting would never lift it.
       if (prior && run_live(prior) && retained?.runs?.[prior.character_id]) throw new Error('behavior_running')
       const accepted = { ...accept(current, tree_keys[2]!, script, prior), fingerprint }
-      const lane = host(retained, accepted, prior, input)
+      const lane = host(retained, accepted, prior)
       const run = { ...accepted, execution_fence: lane.fence }
       await tx.put(tree_keys[3]!, run)
       await tx.put(run.lane_key, lane)
@@ -121,7 +112,7 @@ export const create_behavior_control = (store: ControlStore, config: BotConfig, 
       if (prior.revision !== input.expected_revision) throw new Error('behavior_revision_conflict')
       const { fingerprint, execution_fence } = prior
       const run = { ...accept(current, prior.lane_key, script, prior), fingerprint, execution_fence }
-      await tx.put(run.lane_key, host(await tx.get<Lane>(run.lane_key), run, prior, input))
+      await tx.put(run.lane_key, host(await tx.get<Lane>(run.lane_key), run, prior))
       await tx.put(tree_keys[3]!, run)
       return run
     })

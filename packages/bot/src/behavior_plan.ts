@@ -313,7 +313,6 @@ export const retain_behavior_draft = async (
     const refreshed: Command = {
       ...current,
       ...next.action!,
-      observation_revision: lane.observation_revision,
       action_baseline: undefined,
       fight_baseline: undefined,
     }

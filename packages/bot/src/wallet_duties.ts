@@ -63,17 +63,21 @@ export const unsettled_fights = (snapshot: ActorSnapshot): readonly Unsettled[] 
     return [{ character_id: id, fight: active_fight.id, payload }]
   })
 
-/** One command of `kind` per hero and fight, sent again only while a refusal said "not now". */
+/** One command of `kind` per hero and fight in each retry window, while the hero is still due. A command
+ * that failed did not free the hero, so the next window sends it again: nothing here latches. */
 const fight_duty = (
   kind: 'fight_forfeit' | 'fight_settle',
   send: OwnSender,
   due: () => readonly (Overdue & Partial<Unsettled>)[],
+  retry_window: () => number,
   report_failure: (error: unknown) => void
 ) => {
   let issued: ReadonlySet<string> = new Set()
   return async () => {
+    const window = `:${retry_window()}`
+    issued = new Set([...issued].filter((key) => key.endsWith(window)))
     for (const { character_id, fight, payload } of due()) {
-      const key = `${kind}:${fight}:${character_id}`
+      const key = `${kind}:${fight}:${character_id}${window}`
       if (issued.has(key)) continue
       try {
         // A settlement is the run's own last step: the wallet settles only for a hero no run holds.
@@ -85,7 +89,7 @@ const fight_duty = (
         if (sent) issued = new Set([...issued, key])
       } catch (error) {
         if (refused_for_now(error)) continue
-        // An unexpected refusal is reported once and this fight is left to the owner.
+        // An unexpected refusal is reported once in each window.
         issued = new Set([...issued, key])
         report_failure(error)
       }
@@ -103,13 +107,28 @@ export const create_wallet_duties = (
     grants: ReadonlySet<string>
     share: () => Promise<void>
     snapshot: () => ActorSnapshot
+    /** The count of retry delays elapsed: a duty that did not free its hero is sent again in the next one. */
+    retry_window: () => number
     report_failure: (error: unknown) => void
   }>
 ) => {
   const send = create_own_sender(wallet.store, wallet.control, wallet.bot, wallet.grants, wallet.share)
   const collect = create_market_collector(send, wallet.report_failure)
-  const give_up = fight_duty('fight_forfeit', send, () => overdue_fights(wallet.snapshot()), wallet.report_failure)
-  const settle = fight_duty('fight_settle', send, () => unsettled_fights(wallet.snapshot()), wallet.report_failure)
+  const { retry_window, report_failure } = wallet
+  const give_up = fight_duty(
+    'fight_forfeit',
+    send,
+    () => overdue_fights(wallet.snapshot()),
+    retry_window,
+    report_failure
+  )
+  const settle = fight_duty(
+    'fight_settle',
+    send,
+    () => unsettled_fights(wallet.snapshot()),
+    retry_window,
+    report_failure
+  )
   return async (packet: ServerPacket | null | undefined) => {
     await collect(packet)
     await settle()

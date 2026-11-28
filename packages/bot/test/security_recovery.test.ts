@@ -21,33 +21,23 @@ import { gameplay_json, hydrate_gameplay_fight } from '../src/gameplay_context.t
 import { create_redis_store, type ControlStore } from '../src/store.ts'
 
 import { memory_store, put, runtime_fixture } from './fixture.ts'
-import { conflict_recovery, fresh_intent, row_of, signed_fixture, started_fight } from './fixture_fight.ts'
+import { released_recovery, fresh_intent, row_of, signed_fixture, started_fight } from './fixture_fight.ts'
 
 type Signed = Awaited<ReturnType<typeof signed_fixture>>
 const submitting = (f: Signed, patch: Partial<Lane> = {}) =>
   f.store.transaction([f.lane_key], async (tx) => {
     const lane = (await tx.get<Lane>(f.lane_key))!
-    await tx.put(f.lane_key, { ...lane, ...patch, pending: { ...lane.pending!, phase: 'submitting' } })
+    await tx.put(f.lane_key, { ...lane, ...patch })
   })
-/** The network answers nothing about the transaction until the test shows it: no receipt by digest, and no
- * reply to the same bytes sent again. Every poll is counted. */
+/** The network takes the same bytes sent again and answers nothing. */
 const late_receipt = (f: Signed) => {
-  const receipt = f.client.core.waitForTransaction
   const send = f.client.core.executeTransaction
-  const state = { visible: false, polls: 0 }
   Object.assign(f.client.core, {
     executeTransaction: async (input: Parameters<typeof send>[0]) => {
-      const sent = await send(input)
-      if (!state.visible) throw new Error('fixture network silent')
-      return sent
-    },
-    waitForTransaction: async (input: Parameters<typeof receipt>[0]) => {
-      state.polls += 1
-      if (!state.visible) throw new Error('fixture receipt unavailable')
-      return receipt(input)
+      await send(input)
+      throw new Error('fixture network silent')
     },
   })
-  return state
 }
 const pass = async (f: Signed) => {
   await f.runtime.tick()
@@ -58,26 +48,7 @@ const only_own_bytes = (f: Signed) => f.submissions.every((sent) => Buffer.from(
 const status = async (f: Signed) => (await f.store.read<Command>('command:signed'))!.status
 const lane_of = async (f: Signed) => (await f.store.read<Lane>(f.lane_key))!
 
-test('S22 interrupted local prepared or signed work is discarded without signing, polling or replay; a replacement actor never replays it', async () => {
-  for (const phase of ['prepared', 'signed'] as const) {
-    const f = await signed_fixture()
-    await f.store.transaction([f.lane_key], async (tx) => {
-      const lane = (await tx.get<Lane>(f.lane_key))!
-      await tx.put(f.lane_key, { ...lane, pending: { ...lane.pending!, phase } })
-    })
-    const receipt = late_receipt(f)
-    try {
-      await pass(f)
-      expect([f.submissions, receipt.polls, await status(f), (await lane_of(f)).pending]).toEqual([
-        [],
-        0,
-        phase === 'signed' ? 'cancelled' : 'failed',
-        null,
-      ])
-    } finally {
-      await f.runtime.stop()
-    }
-  }
+test('S22 a replacement actor never replays an envelope another process sent', async () => {
   const f = await signed_fixture()
   await f.runtime.stop()
   f.clock.now = (await lane_of(f)).lease_until + 1
@@ -90,61 +61,39 @@ test('S22 interrupted local prepared or signed work is discarded without signing
   }
 })
 
-test('S21 a submitting envelope is only ever sent again as its own signed bytes: it waits for its exact receipt through revocation, pause, a failed heartbeat and more than one lease', async () => {
-  const outlive_lease = async (f: Signed) => {
-    for (const _ of [1, 2, 3, 4]) {
-      f.clock.now += Math.floor(f.options.lease_ms / 3)
-      await f.runtime.renew()
-    }
-  }
-  for (const stopped of ['none', 'revoked', 'paused', 'heartbeat'] as const) {
-    const base = memory_store()
-    const failure = { armed: false }
-    const store: ControlStore = {
-      ...base,
-      // renew() issues the only single-key lane transactions here.
-      transaction: (keys, operation) => {
-        if (failure.armed && keys.length === 1 && keys[0]!.startsWith('lane:')) {
-          failure.armed = false
-          return Promise.reject(new Error('control_transaction_conflict'))
-        }
-        return base.transaction(keys, operation)
-      },
-    }
-    const f = await signed_fixture(store)
-    const receipt = late_receipt(f)
+test('S21 a sent envelope is sent once more as its own signed bytes: a receipt settles it through a revocation or a pause, silence releases it; a server takeover reconnects', async () => {
+  for (const stopped of ['none', 'revoked', 'paused'] as const) {
+    const f = await signed_fixture()
     await submitting(f, { paused: stopped === 'paused' })
     if (stopped === 'revoked') await put(f.store, 'grant:grant', { ...f.grant, revoked: true })
     try {
       await pass(f)
-      expect([only_own_bytes(f), (await lane_of(f)).pending?.digest]).toEqual([true, f.digest])
-      const { fence } = await lane_of(f)
-      failure.armed = stopped === 'heartbeat'
-      await outlive_lease(f)
-      receipt.visible = true
-      await pass(f)
-      expect([stopped, only_own_bytes(f), await status(f)]).toEqual([stopped, true, 'completed'])
+      expect([stopped, f.submissions.length, only_own_bytes(f), await status(f)]).toEqual([
+        stopped,
+        1,
+        true,
+        'completed',
+      ])
       expect((await f.store.read<Command>('command:signed'))?.receipt).toBeDefined()
-      expect(await lane_of(f)).toMatchObject({ pending: null, fence })
+      expect((await lane_of(f)).pending).toBeNull()
     } finally {
       await f.runtime.stop()
     }
   }
-})
-
-test('S21 a lost lease reports its submitted command uncertain once; a server takeover reconciles the exact receipt and reconnects', async () => {
-  const lost = await signed_fixture()
-  late_receipt(lost)
-  await submitting(lost)
+  const silent = await signed_fixture()
+  late_receipt(silent)
+  await submitting(silent)
   try {
-    await pass(lost)
-    lost.clock.now = (await lane_of(lost)).lease_until + 1
-    await pass(lost)
-    const reported = lost.errors.length
-    await pass(lost)
-    expect([await status(lost), lost.errors.length, only_own_bytes(lost)]).toEqual(['uncertain', reported, true])
+    await pass(silent)
+    await pass(silent)
+    expect([
+      await status(silent),
+      (await lane_of(silent)).pending,
+      silent.submissions.length,
+      only_own_bytes(silent),
+    ]).toEqual(['failed', null, 1, true])
   } finally {
-    await lost.runtime.stop()
+    await silent.runtime.stop()
   }
   const f = await signed_fixture()
   await f.admit()
@@ -154,17 +103,17 @@ test('S21 a lost lease reports its submitted command uncertain once; a server ta
     f.sockets[0]!.handlers.on_close(4000, 'REPLACED')
     await f.runtime.settle()
     await pass(f)
-    expect([await status(f), Boolean((await lane_of(f)).paused), f.submissions]).toEqual(['completed', false, []])
-    // The socket is a fact: the same lease reconnects it, including after recovery drops it for fresh state.
+    expect([await status(f), Boolean((await lane_of(f)).paused), only_own_bytes(f)]).toEqual(['completed', false, true])
+    // The socket is a fact: the same lease reconnects it.
     await f.runtime.renew()
-    expect([f.sockets.length > 1, f.sockets.at(-1)!.closed, f.submissions]).toEqual([true, false, []])
+    expect([f.sockets.length > 1, f.sockets.at(-1)!.closed, f.submissions.length]).toEqual([true, false, 1])
   } finally {
     await f.runtime.stop()
   }
 })
 
-test('S24 a proven conflict fails the command, even when the commit reply is lost; only a fresh intent signs again', async () => {
-  for (const lose_ack of [false, true]) await conflict_recovery(memory_store(), lose_ack)
+test('S24 a transaction without a receipt fails its command, even when the commit reply is lost; only a fresh intent signs again', async () => {
+  for (const lose_ack of [false, true]) await released_recovery(memory_store(), lose_ack)
   // An ordinary certified failure from the SDK is kept as the command's outcome, not overwritten.
   const f = await signed_fixture()
   const execute = f.client.core.executeTransaction
@@ -310,8 +259,6 @@ test('S26 production key names stay exact; a lane releases a settled command and
       idempotency_key: `step-${step}`,
       kind: 'raise_stats' as const,
       payload,
-      decision_revision: lane.decision_revision,
-      observation_revision: lane.observation_revision,
     }
     return control.accept(f.grant, input)
   }
@@ -373,37 +320,28 @@ test('13 S20 pause fences new play; resume needs fresh revisions; a takeover for
         idempotency_key: 'read',
         kind: 'observe' as never,
         payload: {},
-        decision_revision: 0,
-        observation_revision: 0,
       })
     ).rejects.toThrow('invalid_action')
     await control.pause(f.grant)
-    await expect(control.resume(f.grant, 1, 0)).rejects.toThrow('needs_resync')
+    await expect(control.resume(f.grant)).rejects.toThrow('needs_resync')
     const lease = await control.acquire(f.bot, 'first', 10000)
     await control.observed(key, 'first', lease.fence, true)
-    const fresh = (await f.store.read<Lane>(key))!
-    await expect(control.resume(f.grant, fresh.decision_revision, 0)).rejects.toThrow('needs_resync')
-    await control.resume(f.grant, fresh.decision_revision, fresh.observation_revision)
+    await control.resume(f.grant)
     expect((await f.store.read<Lane>(key))!.paused).toBe(false)
     // An unchanged observation keeps the envelope; a direct command queues behind it, one at a time.
     const pending = {
       command_id: 'pending',
       grant_id: f.grant.id,
-      phase: 'submitting' as const,
       digest: 'fixture',
       bytes: 'fixture',
-      gas_budget_mist: '100',
     }
     await put(f.store, key, { ...(await f.store.read<Lane>(key))!, pending })
-    await control.observed(key, 'first', lease.fence, true, false)
-    const revisions = await f.store.read<Lane>(key)
+    await control.observed(key, 'first', lease.fence, true)
     const direct = (index: number) =>
       control.accept(f.grant, {
         idempotency_key: `must-not-replace-pending-${index}`,
         kind: 'equip_tool',
         payload: { character_id: `0x${'1'.repeat(64)}`, item_id: `0x${'2'.repeat(64)}` },
-        decision_revision: revisions!.decision_revision,
-        observation_revision: revisions!.observation_revision,
       })
     const queued = await direct(1)
     expect([queued.status, await f.store.read<Lane>(key)]).toEqual([
@@ -420,7 +358,7 @@ test('13 S20 pause fences new play; resume needs fresh revisions; a takeover for
       observed_at: f.clock.now,
     }
     await put(f.store, key, dirty)
-    await control.observed(key, 'first', lease.fence, true, false)
+    await control.observed(key, 'first', lease.fence, true)
     expect((await f.store.read<Lane>(key))?.needs_resync).toBe(true)
     await expect(control.acquire(f.bot, 'second', 10000)).rejects.toThrow('actor_owned')
     f.clock.now += 10001
@@ -441,7 +379,7 @@ test('13 S20 pause fences new play; resume needs fresh revisions; a takeover for
     await expect(control.observe(f.grant, {})).rejects.toThrow('insufficient_scope')
     await put(f.store, `grant:${f.grant.id}`, { ...f.grant, revoked: true })
     await expect(control.observe(f.grant, {})).rejects.toThrow('invalid_token')
-    await expect(control.resume(f.grant, 0, 0)).rejects.toThrow()
+    await expect(control.resume(f.grant)).rejects.toThrow()
     expect(reads).toHaveLength(1)
   } finally {
     await f.runtime.stop()

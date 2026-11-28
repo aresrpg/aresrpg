@@ -4,40 +4,23 @@
 import { TransactionDataBuilder } from '@mysten/sui/transactions'
 import { isValidTransactionDigest } from '@mysten/sui/utils'
 
-import { receipt_digest, type FetchedObject, type Receipt } from './cache.ts'
-import { read_transaction_conflict, read_transaction_executed, type ConflictReader } from './transaction_conflict.ts'
-
-export { proves_transaction_conflict, proves_transaction_executed } from './transaction_conflict.ts'
+import { receipt_digest, type Receipt } from './cache.ts'
 
 export type ReceiptOptions = Readonly<{ include?: object; gas_scope?: string; gas_payer?: string }>
 export type PendingTransaction = ReceiptOptions &
   Readonly<{ digest: string; phase: 'submitted' | 'visible' | 'recovered' }>
-/** `signatures` are held only for an envelope that crossed the submission gate. */
 type ExecutionPending = PendingTransaction & Readonly<{ bytes?: Uint8Array; signatures?: readonly string[] }>
-export type PreparedTransaction = ReceiptOptions &
-  Readonly<{
-    digest: string
-    bytes: Uint8Array
-    gas_budget_mist: string
-  }>
-export type SignedTransaction = PreparedTransaction & Readonly<{ signatures: readonly string[] }>
-export type JournalTransaction =
-  | (PreparedTransaction & Readonly<{ phase: 'prepared' }>)
-  | (SignedTransaction & Readonly<{ phase: 'signed' | 'submitting' }>)
-/** The host owns lane CAS, fencing and policy. Every effect must commit to the host's store before resolving;
- * that store may be process-local. read returns the exact unresolved phase and envelope. mark_submitting atomically consumes
- * only a signed phase under the current fence; it must reject a second transition.
- * settled must retain the unresolved lane until receipt and budget settlement commit atomically. */
+/** A signed transaction on its way to the chain: its exact bytes and signatures. */
+export type SentTransaction = ReceiptOptions &
+  Readonly<{ digest: string; bytes: Uint8Array; signatures: readonly string[] }>
+/** A host that keeps the one transaction it sent and has no receipt for. `sent` commits before the bytes
+ * leave and refuses a second one; `read` returns it; `settled` ends it with its receipt. `released` ends
+ * it without one: the same bytes were sent twice and no receipt came back, so the host reads its state again. */
 export type TransactionJournal = Readonly<{
-  read: () => Promise<JournalTransaction | null>
-  admit: (stage: 'prepare' | 'sign' | 'submit') => Promise<void>
-  prepared: (record: PreparedTransaction) => Promise<void>
-  signed: (record: SignedTransaction) => Promise<void>
-  mark_submitting: (record: SignedTransaction) => Promise<void>
+  read: () => Promise<SentTransaction | null>
+  sent: (record: SentTransaction) => Promise<void>
   settled: (receipt: Receipt, record: PendingTransaction) => Promise<void>
-  conflicted?: (proof: Receipt, record: PendingTransaction) => Promise<void>
-  /** The transaction ran but its receipt cannot be read: `written` is a gas coin it wrote last. */
-  executed?: (written: FetchedObject, record: PendingTransaction) => Promise<void>
+  released: (record: PendingTransaction) => Promise<void>
 }>
 export type { Receipt } from './cache.ts'
 export type TransactionStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -48,22 +31,21 @@ export type TransactionStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeIt
  * uncertain submission (each tab keeps its own record), another device, or another origin. An external
  * wallet's signing prompt holds the lock until the player answers it. */
 export type TransactionLock = <T>(name: string, task: () => Promise<T>) => Promise<T>
-export type ExecutionCore = ConflictReader &
-  Readonly<{
-    executeTransaction: (input: {
-      transaction: Uint8Array
-      signatures: string[]
-      include?: object
-      signal?: AbortSignal
-    }) => Promise<Receipt>
-    waitForTransaction: (input: {
-      digest: string
-      include?: object
-      signal?: AbortSignal
-      timeout?: number
-      pollSchedule?: number[]
-    }) => Promise<Receipt>
-  }>
+export type ExecutionCore = Readonly<{
+  executeTransaction: (input: {
+    transaction: Uint8Array
+    signatures: string[]
+    include?: object
+    signal?: AbortSignal
+  }) => Promise<Receipt>
+  waitForTransaction: (input: {
+    digest: string
+    include?: object
+    signal?: AbortSignal
+    timeout?: number
+    pollSchedule?: number[]
+  }) => Promise<Receipt>
+}>
 
 /** The browser tab retains uncertain submissions across reloads. No signatures or transaction bytes persist. */
 export const browser_transaction_storage = (): TransactionStorage | null =>
@@ -158,7 +140,6 @@ export const create_transaction_execution = ({
   recovery_timeout_ms?: number
 }>) => {
   let pending: ExecutionPending | null = null
-  let prepared: PreparedTransaction | null = null
   let journal_loaded = !journal
   let queued = 0
   // The lane's one name: its per-tab record's storage key and the lock that orders its passes.
@@ -172,55 +153,40 @@ export const create_transaction_execution = ({
     const record = await journal.read()
     journal_loaded = true
     if (record) {
-      if (!isValidTransactionDigest(record.digest) || !['prepared', 'signed', 'submitting'].includes(record.phase))
-        throw new Error('[sdk] invalid durable pending transaction')
-      const { bytes, digest, include, gas_scope, gas_payer } = record
-      const signatures = record.phase === 'submitting' ? record.signatures : undefined
-      pending = { bytes, digest, include, gas_scope, gas_payer, signatures, phase: 'submitted' }
+      if (!isValidTransactionDigest(record.digest)) throw new Error('[sdk] invalid pending transaction record')
+      pending = { ...record, phase: 'submitted' }
     }
+    // The journal is the one record of an unsettled send: this memory never outlives it.
+    else if (pending?.phase === 'submitted') pending = null
     return pending
   }
-  /** One digest runs at most once, so sending the same signed bytes again never repeats an action: the
-   * chain runs them now, returns what it already ran, or says why it will not. A rebuilt transaction is
-   * never sent here. */
+  /** A host's lost reply. One digest runs at most once, so the same signed bytes are sent once more: the
+   * chain runs them now or returns what it already ran. A second send without a receipt ends the wait:
+   * the host is told and reads its state again. A rebuilt transaction is never sent here. */
   const resend = async (record: ExecutionPending): Promise<Receipt | null> => {
-    const { bytes, signatures } = record
-    if (!bytes || !signatures) return null
-    const receipt = await bounded_request(
-      (signal) =>
-        core.executeTransaction({ transaction: bytes, signatures: [...signatures], include: record.include, signal }),
-      response_timeout_ms
-    )
-    return verify_receipt(receipt, record)
-  }
-  /** A lost receipt is settled from current state, which stays readable where the transaction itself is
-   * not. The gas coin shows that it ran: its receipt is asked for once more, and without one the lane is
-   * released with that fact alone. Another certified transaction took the coin: this one never can. Neither
-   * is shown: the same bytes are sent again. Null leaves the outcome unknown. */
-  const resolve_lost = async (record: ExecutionPending): Promise<Readonly<{ receipt: Receipt | null }> | null> => {
-    if (!journal || !record.bytes) return null
-    const envelope = { digest: record.digest, bytes: record.bytes }
-    const read = <T>(reader: (signal: AbortSignal) => Promise<T>) => bounded_request(reader, recovery_timeout_ms)
-    const written = journal.executed ? await read((signal) => read_transaction_executed(core, envelope, signal)) : null
-    if (written) {
-      const receipt = await resend(record).catch((error: unknown) => {
-        console.warn('[sdk] the transaction ran; its receipt is unavailable', record.digest, error)
-        return null
-      })
-      if (receipt) return { receipt }
-      await journal.executed!(written, record)
-    } else {
-      const proof = journal.conflicted
-        ? await read((signal) => read_transaction_conflict(core, envelope, signal))
-        : null
-      if (!proof) return resend(record).then((receipt) => receipt && { receipt })
-      await journal.conflicted!(proof, record)
+    const { bytes, signatures = [] } = record
+    try {
+      const receipt = await bounded_request(
+        (signal) =>
+          core.executeTransaction({
+            transaction: bytes!,
+            signatures: [...signatures],
+            include: record.include,
+            signal,
+          }),
+        response_timeout_ms
+      )
+      return verify_receipt(receipt, record)
+    } catch (error) {
+      console.warn('[sdk] sent twice without a receipt; released', record.digest, error)
+      await journal!.released(record)
+      pending = null
+      return null
     }
-    pending = { digest: record.digest, phase: 'recovered' }
-    storage?.removeItem(storage_key)
-    return { receipt: null }
   }
+  /** A browser keeps no signed bytes: it waits for the digest and blocks the next intent until it is seen. */
   const recover = async (record: ExecutionPending): Promise<Receipt | null> => {
+    if (journal && record.bytes) return resend(record)
     try {
       const receipt = await bounded_request(
         (signal) =>
@@ -234,14 +200,10 @@ export const create_transaction_execution = ({
       )
       return verify_receipt(receipt, record)
     } catch (cause) {
-      const message = `[sdk] transaction outcome unknown: ${record.digest}; check this transaction before trying again`
-      try {
-        const lost = await resolve_lost(record)
-        if (lost) return lost.receipt
-      } catch (failure) {
-        throw new AggregateError([cause, failure], message, { cause: failure })
-      }
-      throw new Error(message, { cause })
+      throw new Error(
+        `[sdk] transaction outcome unknown: ${record.digest}; check this transaction before trying again`,
+        { cause }
+      )
     }
   }
   const accept = async (receipt: Receipt, record: PendingTransaction): Promise<void> => {
@@ -270,7 +232,7 @@ export const create_transaction_execution = ({
         console.warn('[sdk] submission response unavailable; recovering transaction', record.digest, error)
         return recover(retained)
       })
-    if (!receipt) throw new Error(`[sdk] transaction not executable: ${record.digest}; refresh before a new intent`)
+    if (!receipt) throw new Error(`[sdk] transaction ended without a receipt: ${record.digest}`)
     await accept(receipt, record)
     return receipt
   }
@@ -279,7 +241,8 @@ export const create_transaction_execution = ({
     if (!record || record.phase !== 'submitted') return false
     const receipt = await recover(record)
     if (receipt) await accept(receipt, record)
-    pending = { digest: record.digest, phase: 'recovered' }
+    // A host with a journal reads its own state again; a browser is told to refresh before its next intent.
+    pending = journal ? null : { digest: record.digest, phase: 'recovered' }
     return true
   }
   return Object.freeze({
@@ -297,7 +260,6 @@ export const create_transaction_execution = ({
     recover_pending,
     before_next: async (wait_for_visibility?: boolean): Promise<void> => {
       const record = await load_pending()
-      await journal?.admit('prepare')
       if (!record) return
       if (record.phase === 'recovered')
         throw new Error(
@@ -326,25 +288,9 @@ export const create_transaction_execution = ({
         )
       }
     },
-    before_sign: async (raw: Uint8Array, gas_budget_mist: string, options: ReceiptOptions = {}): Promise<void> => {
-      if (!journal) return
-      if (!/^[1-9][0-9]*$/.test(gas_budget_mist)) throw new Error('[sdk] resolved gas budget required')
-      const record: PreparedTransaction = {
-        ...options,
-        include: { ...options.include, effects: true, events: true },
-        bytes: raw.slice(),
-        digest: TransactionDataBuilder.getDigestFromBytes(raw),
-        gas_budget_mist,
-      }
-      // Even a failed/uncertain persistence response blocks this process from signing another intent.
-      pending = { ...options, digest: record.digest, phase: 'submitted', include: record.include }
-      await journal.prepared(record)
-      prepared = record
-      await journal.admit('sign')
-    },
     submit: async (raw: Uint8Array, signatures: readonly string[], options: ReceiptOptions = {}): Promise<Receipt> => {
       const previous = read_pending()
-      if (previous && previous.phase !== 'visible' && !(journal && prepared?.digest === previous.digest))
+      if (previous && previous.phase !== 'visible')
         throw new Error(
           `[sdk] transaction outcome unknown: ${previous.digest}; check this transaction before trying again`
         )
@@ -354,16 +300,8 @@ export const create_transaction_execution = ({
         phase: 'submitted',
         include: { ...options.include, effects: true, events: true },
       }
-      if (journal) {
-        if (!prepared || prepared.digest !== record.digest)
-          throw new Error('[sdk] signed bytes differ from durable preparation')
-        const envelope: SignedTransaction = { ...prepared, bytes: raw.slice(), signatures: [...signatures] }
-        // Invalidate local signing eligibility before any uncertain durable operation.
-        prepared = null
-        await journal.signed(envelope)
-        await journal.admit('submit')
-        await journal.mark_submitting(envelope)
-      }
+      const { phase: _phase, ...sent } = record
+      await journal?.sent({ ...sent, bytes: raw.slice(), signatures: [...signatures] })
       return send_envelope(raw, signatures, record)
     },
   })

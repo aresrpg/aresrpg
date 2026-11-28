@@ -3287,7 +3287,6 @@ agent_page:
   error_character_name_taken: '이미 사용 중인 이름입니다. 다른 이름을 고르세요.'
   error_funding_required: '봇의 SUI가 부족합니다. 봇에 SUI를 추가한 뒤 다시 시도하세요.'
   error_command_failed: '완료되지 않았습니다. 영웅 상태를 확인한 뒤 다시 시도하세요.'
-  error_outcome_unknown: '완료 여부를 확인하지 못했습니다. 다시 시도하기 전에 영웅 상태를 확인하세요.'
   error_chain_refused: '게임 규칙에 의해 거부되었으며 아무것도 소모되지 않았습니다. 영웅 상태를 확인한 뒤 다시 시도하세요.'
   error_chain_failed: '실행되었지만 게임 규칙에 의해 중단되었습니다. 네트워크 수수료만 소모되었습니다.'
   error_executed_without_receipt: '전송되었지만 결과가 돌아오지 않았습니다. 다시 시도하기 전에 영웅 상태를 확인하세요.'

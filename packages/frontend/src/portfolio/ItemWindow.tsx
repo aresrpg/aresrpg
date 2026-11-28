@@ -2,7 +2,7 @@
 // © 2026 Sceat — All rights reserved. See LICENSE.
 import type { ItemRow } from '@aresrpg/protocol'
 import { Button } from '@aresrpg/ui'
-import { ArrowLeftRight, BookOpen, Store, Tag } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, ExternalLink, Store, Tag } from 'lucide-react'
 
 import { AgentKioskStatus } from '../agents/AgentKioskStatus.tsx'
 import type { AgentKioskController } from '../agents/useAgentKiosk.ts'
@@ -10,6 +10,8 @@ import { ItemDetailContext } from '../components/ItemDetailContext.ts'
 import { NewTabLink } from '../components/links.tsx'
 import { ModalFrame } from '../components/ModalFrame.tsx'
 import { OwnedItemDetail } from '../components/OwnedItemDetail.tsx'
+import { env } from '../env.ts'
+import { explorer_object_url, is_chain_object } from '../explorer.ts'
 import { market_item_href } from '../site/routes.ts'
 import { docs_path } from '../docs/routes.ts'
 import { copy_text, type AppCopy } from '../i18n/copy.ts'
@@ -96,6 +98,16 @@ export const ItemWindow = ({
               <BookOpen size={16} aria-hidden="true" />
               {copy.encyclopedia}
             </NewTabLink>
+            {is_chain_object(item.id) && (
+              <NewTabLink
+                className="aui-button aui-button--neutral"
+                href={explorer_object_url(env.network, item.id)}
+                new_tab={copy.site.new_tab}
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                {copy.ui.view_on_suivision}
+              </NewTabLink>
+            )}
           </div>
         </div>
       </ModalFrame>

@@ -15,7 +15,7 @@ import type { ReactNode } from 'react'
 
 import { format_text } from '../i18n/copy.ts'
 import { dispatch_app, useAppStore } from '../store.ts'
-import { format_sui } from '../wallet_amount.ts'
+import { format_sui, format_sui_short } from '../wallet_amount.ts'
 
 import { admin_range_label, AdminRangeSelector } from './AdminRangeSelector.tsx'
 import { useAdminRevenue } from './useAdminRevenue.ts'
@@ -41,8 +41,8 @@ const online_split = (online: number | null, agents: number | null | undefined):
   typeof online === 'number' && typeof agents === 'number'
     ? `${display_count(online - agents)} · ${display_count(agents)}`
     : '—'
-const display_sui = (value: unknown): string =>
-  typeof value === 'string' && /^\d+$/.test(value) ? `${format_sui(BigInt(value), 2)} SUI` : '—'
+const display_money = (value: unknown, unit = 'SUI'): string =>
+  typeof value === 'string' && /^\d+$/.test(value) ? `${format_sui_short(BigInt(value))} ${unit}` : '—'
 const bucket_label = (copy: Readonly<Record<string, string>>, bucket: AdminBucket): string =>
   text(copy, `bucket_${bucket}`, bucket === '15m' ? '15-minute buckets' : `${bucket} buckets`)
 type DashboardTone = 'revenue' | 'activity' | 'population' | 'transactions'
@@ -407,19 +407,19 @@ export const OverviewPageView = ({
             detail={text(copy, 'last_30_days', 'Last 30 days')}
             label={text(copy, 'revenue_30d', '30-day revenue')}
             tone="gold"
-            value={`${format_sui(BigInt(revenue.last_30d_revenue_mist), 2)} SUI`}
+            value={display_money(revenue.last_30d_revenue_mist)}
           />
           <KpiCard
             detail={text(copy, 'calendar_month_to_date', 'Calendar month to date')}
             label={text(copy, 'revenue_mtd', 'Month-to-date revenue')}
             tone="gold"
-            value={`${format_sui(BigInt(revenue.month_to_date_revenue_mist), 2)} SUI`}
+            value={display_money(revenue.month_to_date_revenue_mist)}
           />
           <KpiCard
             detail={text(copy, 'all_time', 'All time')}
             label={text(copy, 'revenue_total', 'Total revenue')}
             tone="gold"
-            value={display_sui(revenue.all_time_revenue_mist)}
+            value={display_money(revenue.all_time_revenue_mist)}
           />
         </KpiGroup>
         <KpiGroup label={text(copy, 'market_fees', 'KARES market fees')} tone="revenue">
@@ -429,7 +429,7 @@ export const OverviewPageView = ({
               ['kares', 'KARES', 'fees_from_sells'],
             ] as const
           ).map(([side, unit, label]) => {
-            const amount = (value: string) => `${format_sui(BigInt(value), 2)} ${unit}`
+            const amount = (value: string) => display_money(value, unit)
             return (
               <KpiCard
                 detail={format_text(text(copy, 'fees_30d', 'Last 30 days: {amount}'), {
@@ -495,11 +495,17 @@ export const OverviewPageView = ({
           />
           <TimelineKpiCard
             entries={Object.freeze([
-              Object.freeze({ label: admin_range_label(copy, 1), value: display_sui(transactions.gas_last_24h_mist) }),
-              Object.freeze({ label: admin_range_label(copy, 30), value: display_sui(transactions.gas_last_30d_mist) }),
+              Object.freeze({
+                label: admin_range_label(copy, 1),
+                value: display_money(transactions.gas_last_24h_mist),
+              }),
+              Object.freeze({
+                label: admin_range_label(copy, 30),
+                value: display_money(transactions.gas_last_30d_mist),
+              }),
               Object.freeze({
                 label: text(copy, 'all_time', 'All time'),
-                value: display_sui(transactions.gas_all_time_mist),
+                value: display_money(transactions.gas_all_time_mist),
               }),
             ])}
             label={text(copy, 'game_gas_fees', 'Game gas fees')}

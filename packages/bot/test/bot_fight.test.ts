@@ -124,8 +124,6 @@ describe('gameplay lifecycle', () => {
         fingerprint: 'fingerprint',
         kind,
         payload: { ...payload, ...extra },
-        decision_revision: 1,
-        observation_revision: 7,
         status: 'accepted',
       },
       snapshot: {
@@ -145,7 +143,6 @@ describe('gameplay lifecycle', () => {
         },
         clock: { chain_ms: 63_000, observed_at: 63_000 },
         observed_at: 63_000,
-        observation_revision: 7,
         ready: true,
         frozen: false,
         indexing_lag: 0,

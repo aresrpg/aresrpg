@@ -42,32 +42,18 @@ const slot_busy = (lane: Lane, context: GameplayContext) =>
     lane.needs_resync,
     lane.reconciliation_command,
     !gameplay_observation_ready(context),
-    lane.observation_revision !== context.snapshot.observation_revision,
   ].some(Boolean)
 const unfunded = (previous: Command, context: GameplayContext) => {
   const balance = observed_balance(context)
   return !balance || BigInt(balance.balance_mist) <= BigInt(previous.funding_balance_mist ?? 0)
 }
-/** A command that did not complete is followed only once a fact it was judged on has moved: the balance
- * for an unfunded payment, otherwise the observed game state, or the clock for a refusal that spent no
- * gas. A failure that spent gas never follows the clock. */
-const unmoved = (
-  input: Pick<RunInput, 'config' | 'now'>,
-  lane: Lane,
-  previous: Command | null,
-  context: GameplayContext
-) => {
+/** A command that failed is followed after the retry delay; an unfunded payment, once the wallet holds more. */
+const unmoved = (input: Pick<RunInput, 'config' | 'now'>, previous: Command | null, context: GameplayContext) => {
   if (!previous || !['failed', 'cancelled'].includes(previous.status)) return undefined
   const issue = command_issue(previous.status, previous.error)
   if (issue === 'funding_required') return unfunded(previous, context) ? issue : undefined
-  const due = input.now >= (previous.refused_at ?? Infinity) + input.config.refusal_retry_ms
-  return [lane.observation_revision > previous.observation_revision, due].some(Boolean) ? undefined : issue
+  return input.now >= (previous.ended_at ?? 0) + input.config.refusal_retry_ms ? undefined : issue
 }
-/** Receipt recovery owns an uncertain envelope; once none remains, acting again is a new decision. */
-const uncertain = (lane: Lane, command: Command) => ({
-  status: lane.pending?.command_id === command.id ? ('waiting' as const) : ('awaiting_ai' as const),
-  issue: 'command_uncertain',
-})
 /** Only decisions stop or pause a run. Every other gate is a fact that the next tick reads again. */
 const gate = (
   input: Pick<RunInput, 'config' | 'now'>,
@@ -79,10 +65,9 @@ const gate = (
   const outcome = previous?.status ?? 'completed'
   if (authority) return { status: 'stopped' as const, issue: authority }
   if (lane.paused) return { status: 'paused' as const, issue: 'paused' }
-  if (outcome === 'uncertain') return uncertain(lane, previous!)
   if ([slot_busy(lane, context), ['accepted', 'executing'].includes(outcome)].some(Boolean))
     return { status: 'waiting' as const, issue: 'needs_resync' }
-  const issue = unmoved(input, lane, previous, context)
+  const issue = unmoved(input, previous, context)
   return issue ? { status: 'waiting' as const, issue } : undefined
 }
 /** A direct command is a one-shot entry of the same queue. On its turn it takes the single signing
@@ -97,17 +82,14 @@ export const direct_tick = async (input: Omit<RunInput, 'run'> & Readonly<{ comm
     const command = await tx.get<Command>(`command:${id}`)
     if (!direct_waiting(lane, command)) return null
     const { issue } = await authority(input, tx.get, { id: grant_id, bot_id, address: lane.address })
-    const fenced = [lane.paused, lane.decision_revision !== command.decision_revision]
-    const refusal = issue ?? (fenced.some(Boolean) ? 'bot_busy_or_paused' : input.refusal)
+    const refusal = issue ?? (lane.paused ? 'bot_busy_or_paused' : input.refusal)
     if (refusal) {
       await tx.put(`command:${id}`, { ...command, status: 'failed', error: refusal })
       return null
     }
     if (slot_busy(lane, context)) return null
-    const admitted: Command = { ...command, observation_revision: lane.observation_revision }
-    await tx.put(`command:${id}`, admitted)
     await tx.put(lane_key, { ...lane, active_command: id, latest_command: id })
-    return admitted
+    return command
   })
 }
 export const run_observation = (run: BehaviorRun): Command => ({
@@ -118,8 +100,6 @@ export const run_observation = (run: BehaviorRun): Command => ({
   fingerprint: run.fingerprint,
   kind: 'observe',
   payload: { market: run.observation ?? null, prices: run.prices ?? null },
-  decision_revision: 0,
-  observation_revision: 0,
   status: 'accepted',
 })
 type Status = BehaviorRun['status']
@@ -209,13 +189,7 @@ export const run_tick = async (input: RunInput) => {
       return finished_result(status, run.issue === next.issue ? undefined : next.diagnostic)
     }
     const action = next.action!
-    admit_command(
-      grant!,
-      lane,
-      { ...action, decision_revision: lane.decision_revision, observation_revision: lane.observation_revision },
-      now,
-      config.observation_freshness_ms
-    )
+    admit_command(grant!, lane, action.kind, now, config.observation_freshness_ms)
     const command: Command = {
       id: command_id,
       run_id: run.id,
@@ -225,8 +199,6 @@ export const run_tick = async (input: RunInput) => {
       lane_key: run.lane_key,
       fingerprint: hash_secret(JSON.stringify([run.id, run.actions_started, action])),
       ...action,
-      decision_revision: lane.decision_revision,
-      observation_revision: lane.observation_revision,
       status: 'accepted',
     }
     await tx.put(`command:${command.id}`, command)
@@ -285,39 +257,19 @@ export const refresh_run_command = async (
         !lane.needs_resync,
         !lane.reconciliation_command,
         lane.active_command === command.id,
-        lane.decision_revision === command.decision_revision,
-        lane.observation_revision === context.snapshot.observation_revision,
       ].every(Boolean)
       if (!valid) throw new Error('execution_not_authorized')
       await assert_run_admission(tx, current, lane)
       if (!gameplay_observation_ready(context)) return null
-      const fresh: Command = { ...current, observation_revision: lane.observation_revision }
-      if (current.run_id)
-        return retain_behavior_draft(tx, (await tx.get<BehaviorRun>(run_key(current.run_id)))!, current, lane, {
-          ...context,
-          command: fresh,
-        })
-      await tx.put(`command:${current.id}`, fresh)
-      return fresh
+      if (!current.run_id) return current
+      const run = (await tx.get<BehaviorRun>(run_key(current.run_id)))!
+      return retain_behavior_draft(tx, run, current, lane, { ...context, command: current })
     }
   )
   if (result instanceof Error) throw result
   return result
 }
 
-/** A stale prepare refusal is still an accepted intent, not a failed or uncertain transaction:
- * a run's draft and a direct command alike keep the slot and bind to the next observation. */
-export const stale_run_draft = (command: Command, lane: Lane, error: unknown): boolean =>
-  [
-    command.status === 'accepted',
-    !lane.pending,
-    !lane.paused,
-    run_hosted(command, lane),
-    lane.active_command === command.id,
-    lane.decision_revision === command.decision_revision,
-    lane.observation_revision !== command.observation_revision,
-    error instanceof Error && ['needs_resync', 'execution_not_authorized'].includes(error.message),
-  ].every(Boolean)
 /** Retain an accepted intent, never an execution retry. The existing scheduler samples the
  * server-pushed freeze state; the ordinary gameplay and SDK gates revalidate on release. */
 export const wait_for_contract = async (
@@ -337,7 +289,6 @@ export const wait_for_contract = async (
       current?.status === 'accepted',
       current?.fingerprint === command.fingerprint,
       lane.active_command === command.id,
-      lane.decision_revision === command.decision_revision,
       !lane.paused,
       !lane.pending,
     ].every(Boolean)
@@ -347,7 +298,8 @@ export const wait_for_contract = async (
       if (!current!.waiting_for_resume) await tx.put(`command:${command.id}`, { ...current!, waiting_for_resume: true })
       return null
     }
-    const next = { ...current!, waiting_for_resume: false, observation_revision: snapshot.observation_revision }
+    if (!current!.waiting_for_resume) return current!
+    const next = { ...current!, waiting_for_resume: false }
     await tx.put(`command:${command.id}`, next)
     return next
   })
@@ -363,8 +315,10 @@ export const ready_gameplay_command = async (
   const command = await wait_for_contract(store, binding, context, now)
   return command ? refresh_run_command(store, config, { ...binding, command }, context, now) : null
 }
-/** What a command that threw before its receipt becomes: still an intent when only its observation went
- * stale, uncertain when an envelope or a later phase may have executed, failed otherwise. */
+/** The game state was not read or not current: nothing was judged, so the next tick may try at once. */
+const view_not_ready = (error: unknown) => String(error).endsWith('needs_resync')
+/** A command that threw fails and frees the wallet. One whose transaction is sent and unresolved stays in
+ * flight: the next pass sends the same bytes again. */
 export const record_command_failure = (
   store: ControlStore,
   { command, actor_id, fence }: JournalBinding,
@@ -376,19 +330,13 @@ export const record_command_failure = (
     const lane = assert_lease(await tx.get<Lane>(command.lane_key), actor_id, fence, now)
     const current = await tx.get<Command>(`command:${command.id}`)
     if (!current || ['completed', 'failed', 'cancelled'].includes(current.status)) return
-    if (stale_run_draft(current, lane, error)) return
-    // A prepared command whose envelope is gone may still have executed.
-    const unknown = [lane.pending, current.status !== 'accepted'].some(Boolean)
+    if (lane.pending?.command_id === command.id) return
     await tx.put(`command:${command.id}`, {
       ...current,
-      status: unknown ? 'uncertain' : 'failed',
+      status: 'failed',
       error: String(error),
       ...(funding_balance_mist ? { funding_balance_mist } : {}),
-      ...(unknown ? {} : { refused_at: now }),
+      ...(view_not_ready(error) ? {} : { ended_at: now }),
     })
-    await tx.put(command.lane_key, {
-      ...lane,
-      needs_resync: true,
-      active_command: lane.pending ? lane.active_command : null,
-    })
+    await tx.put(command.lane_key, { ...lane, needs_resync: true, active_command: null })
   })

@@ -28,7 +28,7 @@ import {
   keyring_json,
   redis_space,
 } from './fixture.ts'
-import { conflict_recovery } from './fixture_fight.ts'
+import { released_recovery } from './fixture_fight.ts'
 
 const input = {
   id: 'creation',
@@ -242,12 +242,12 @@ integration(
 )
 
 integration(
-  'S24 R3 a proven conflict recovers on Redis even when the commit reply is lost; legacy execution records never starve the index',
+  'S24 R3 a transaction without a receipt is released on Redis even when the commit reply is lost; legacy execution records never starve the index',
   async () => {
     for (const lose_ack of [false, true]) {
       const f = await redis_space()
       try {
-        await conflict_recovery(f.store, lose_ack)
+        await released_recovery(f.store, lose_ack)
       } finally {
         await f.dispose()
       }

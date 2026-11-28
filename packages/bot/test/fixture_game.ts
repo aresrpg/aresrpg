@@ -94,8 +94,6 @@ export const profession_context = (): GameplayContext => ({
     fingerprint: 'fixture',
     kind: 'observe',
     payload: {},
-    observation_revision: 1,
-    decision_revision: 0,
     status: 'accepted',
   },
   snapshot: {
@@ -106,7 +104,6 @@ export const profession_context = (): GameplayContext => ({
     indexing_lag: 0,
     clock: { chain_ms: 63000, observed_at: 63000 },
     observed_at: 63000,
-    observation_revision: 1,
     inventory: { ...empty_inventory(), loaded: true, listings: [], trades: [], items: [item(other_input, 100)] },
     tracked_zones: {
       [character.id]: {
@@ -213,15 +210,13 @@ export const tree = (character_id: string, title = 'Gather'): BehaviorScript => 
   objective: { title },
   tree: { type: 'action', action: { type: 'gather', character_id, item_type: resource.item_type, order: 'nearest' } },
 })
-export const context = (observation_revision: number) => {
+export const context = () => {
   const base = profession_context()
   const tracked = base.snapshot.tracked_zones[character.id]!
   return {
     ...base,
-    command: { ...base.command, observation_revision },
     snapshot: {
       ...base.snapshot,
-      observation_revision,
       characters: [character, ally],
       tracked_zones: { [character.id]: tracked, [ally.id]: { ...tracked, character_id: ally.id } },
     },
@@ -241,8 +236,6 @@ export const hero_runs = async () => {
     control.start_behavior(grant, {
       idempotency_key: character_id,
       script: tree(character_id),
-      decision_revision: 0,
-      observation_revision: 1,
     })
   const run = async (run_id: string) => (await f.store.read<BehaviorRun>(`behavior:${run_id}`))!
   const lane = async () => (await f.store.read<Lane>(key))!
@@ -253,7 +246,7 @@ export const hero_runs = async () => {
       actor_id: 'actor',
       fence,
       run: await run(run_id),
-      context: context((await lane()).observation_revision),
+      context: context(),
       now: f.clock.now,
     })
   const command_of = async (run_id: string) =>
@@ -277,7 +270,7 @@ export const hero_runs = async () => {
       snapshot: () => observed,
       session: async (_bot, command) => {
         asked[asked.length] = command
-        return { context: context((await lane()).observation_revision), fence: first_fence, connect, journey: () => {} }
+        return { context: context(), fence: first_fence, connect, journey: () => {} }
       },
     })
   return { ...f, control, key, first_fence, lease, start, run, lane, tick, command_of, settle, pass, asked }

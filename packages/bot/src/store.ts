@@ -24,7 +24,7 @@ export type ControlStore = Readonly<{
 }>
 // Pending membership is disposable scheduling metadata, never execution authority.
 const PENDING_STATUSES: Readonly<Record<string, readonly string[]>> = {
-  command: ['accepted', 'executing', 'uncertain'],
+  command: ['accepted', 'executing'],
   behavior: ['active', 'waiting'],
   proof: ['pending'],
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available
 // © 2026 Sceat — All rights reserved. See LICENSE.
-// Hero run execution: receipts and projections, refusals, uncertain work, planning faults and contract freezes.
+// Hero run execution: receipts and projections, refusals, work in flight, planning faults and contract freezes.
 import { expect, test, describe } from 'bun:test'
 
 import { create_control_service, lane_key_for, type Command, type Lane } from '../src/control.ts'
@@ -48,8 +48,6 @@ describe('behavior runtime', () => {
     const started = await control.start_behavior(f.grant, {
       idempotency_key: 'tree',
       script: tree,
-      decision_revision: 0,
-      observation_revision: 1,
     })
     const run_key = `behavior:${started.id}`
     const get_run = async () => (await f.store.read<BehaviorRun>(run_key))!
@@ -91,8 +89,6 @@ describe('behavior runtime', () => {
       restarted.start_behavior(f.grant, {
         idempotency_key: 'compete',
         script,
-        decision_revision: 2,
-        observation_revision: 1,
       })
     ).rejects.toThrow('behavior_running')
     // A direct command no longer needs an idle wallet: it queues behind the tree's admitted command.
@@ -101,8 +97,6 @@ describe('behavior runtime', () => {
       idempotency_key: 'compete',
       kind: 'craft',
       payload: { character_id: character.id, output_type: recipe.output_type, attempts: 1 },
-      decision_revision: lane.decision_revision,
-      observation_revision: lane.observation_revision,
     })
     expect(await f.store.read<Lane>(f.key)).toMatchObject({ active_command: command.id, direct: direct.id })
     await expect(f.control.behavior_status({ ...f.grant, id: 'other' }, character.id)).rejects.toThrow('invalid_token')
@@ -157,7 +151,7 @@ describe('behavior runtime', () => {
         },
       },
     }
-    await reconcile_action(f.store, f.key, 'actor', f.lane.fence, fresh, f.clock.now)
+    await reconcile_action(f.store, f.key, 'actor', f.lane.fence, fresh, 30000, f.clock.now)
     await f.tick(fresh)
     expect(await f.get_run()).toMatchObject({
       actions_started: 1,
@@ -175,31 +169,7 @@ describe('behavior runtime', () => {
     ...script,
     tree: { type: 'selector' as const, children: [structuredClone(script.tree), structuredClone(script.tree)] },
   }
-  test('an uncertain command is never selector failure or automatic replacement', async () => {
-    const f = await fixture(twin_selector)
-    await f.tick()
-    const command = await f.get_command()
-    await put(f.store, `command:${command.id}`, { ...command, status: 'uncertain', error: 'test_outcome' })
-    await f.tick()
-    const blocked = await f.get_run()
-    expect(blocked).toMatchObject({ status: 'awaiting_ai', actions_started: 1, issue: 'command_uncertain' })
-    const lane = (await f.store.read<Lane>(f.key))!
-    const run = {
-      id: blocked.id,
-      character_id: character.id,
-      status: 'awaiting_ai' as const,
-      issue: 'command_uncertain',
-    }
-    const observed = { runs: [{ ...run, strategy: undefined }], state: 'awaiting_ai', direct: null }
-    expect(await owned_run_observation(f.store, lane, command)).toEqual(observed)
-    const told = await run_observation(f.store, lane, { bot_id: f.bot.id }, told_run)
-    expect(told.runs).toMatchObject([{ objective: script.objective, issue: 'command_uncertain' }])
-    await f.tick()
-    expect((await f.get_run()).actions_started).toBe(1)
-    expect(await f.store.scan_keys('command:', 10)).toHaveLength(1)
-    await f.runtime.stop()
-  })
-  test('a failed or cancelled command completes nothing and is tried again only once the game state moves', async () => {
+  test('a failed or cancelled command completes nothing and is tried again only after the retry delay', async () => {
     for (const [status, issue] of [
       ['failed', 'command_failed'],
       ['cancelled', 'command_cancelled'],
@@ -208,22 +178,17 @@ describe('behavior runtime', () => {
       await f.tick()
       const command = await f.get_command()
       // An executed on-chain failure, as receipt settlement leaves it; the signing slot is free again.
-      await put(f.store, `command:${command.id}`, { ...command, status, error: 'MoveAbort', result: { digest: 'd' } })
+      const failed = { status, error: 'MoveAbort', result: { digest: 'd' }, ended_at: f.clock.now }
+      await put(f.store, `command:${command.id}`, { ...command, ...failed })
       await put(f.store, f.key, { ...(await f.store.read<Lane>(f.key))!, active_command: null })
       for (let tick = 0; tick < 3; tick += 1) await expect(f.tick()).resolves.toBe('waiting')
       expect(await f.get_run()).toMatchObject({ status: 'waiting', issue, actions_started: 1 })
       expect(await f.store.scan_keys('command:', 10)).toHaveLength(1)
-      // A semantic observation change is a new fact: its own leaf selects again, never the fallback.
-      const lane = (await f.store.read<Lane>(f.key))!
-      await put(f.store, f.key, { ...lane, observation_revision: lane.observation_revision + 1 })
-      const base = profession_context()
-      const revision = lane.observation_revision + 1
-      const moved = {
-        ...base,
-        command: { ...base.command, observation_revision: revision },
-        snapshot: { ...base.snapshot, observation_revision: revision },
-      }
-      await expect(f.tick(moved)).resolves.toBe('active')
+      // Once the retry delay has passed, its own leaf selects again, never the fallback.
+      f.clock.now += f.options.config.refusal_retry_ms
+      const renewed = { lease_until: f.clock.now + 10000, observed_at: f.clock.now }
+      await put(f.store, f.key, { ...(await f.store.read<Lane>(f.key))!, ...renewed })
+      await expect(f.tick()).resolves.toBe('active')
       const next = await f.get_command()
       expect(await f.get_run()).toMatchObject({ actions_started: 2, memory: { completed: [] } })
       expect(next.id).not.toBe(command.id)
@@ -231,50 +196,39 @@ describe('behavior runtime', () => {
       await f.runtime.stop()
     }
   })
-  test('script replacement and stop preserve every prepared envelope phase', async () => {
-    for (const phase of ['prepared', 'signed', 'submitting'] as const) {
-      const f = await fixture()
-      await f.tick()
-      const command = await f.get_command()
-      const journal = f.journal(command)
-      const prepared = { digest: 'exact-digest', bytes: new Uint8Array([1, 2, 3]), gas_budget_mist: '100' }
-      await journal.prepared(prepared)
-      const signed = { ...prepared, signatures: ['exact-signature'] }
-      if (phase !== 'prepared') await journal.signed(signed)
-      if (phase === 'submitting') await journal.mark_submitting(signed)
-      const envelope = (await f.store.read<Lane>(f.key))!.pending
-      const run = await f.get_run()
-      await expect(
-        f.control.replace_behavior(f.grant, {
-          character_id: character.id,
-          expected_revision: run.revision,
-          script,
-          decision_revision: command.decision_revision,
-          observation_revision: command.observation_revision,
-        })
-      ).rejects.toThrow('bot_busy_or_paused')
-      await expect(
-        ready_gameplay_command(
-          f.store,
-          f.options.config,
-          { command, actor_id: 'actor', fence: f.lane.fence },
-          profession_context(),
-          f.clock.now
-        )
-      ).rejects.toThrow('execution_not_authorized')
-      await f.control.stop_behavior(f.grant, character.id)
-      expect((await f.store.read<Lane>(f.key))!.pending).toEqual(envelope)
-      expect(await journal.read()).toMatchObject({ phase, digest: prepared.digest, bytes: prepared.bytes })
-      await expect(journal.admit('submit')).rejects.toThrow('execution_not_authorized')
-      await f.tick()
-      expect((await f.get_run()).actions_started).toBe(1)
-      await f.runtime.stop()
-    }
+  test('script replacement and stop preserve a sent envelope', async () => {
+    const f = await fixture()
+    await f.tick()
+    const command = await f.get_command()
+    const journal = f.journal(command)
+    const sent = { digest: 'exact-digest', bytes: new Uint8Array([1, 2, 3]), signatures: ['exact-signature'] }
+    await journal.sent(sent)
+    const envelope = (await f.store.read<Lane>(f.key))!.pending
+    const run = await f.get_run()
+    await expect(
+      f.control.replace_behavior(f.grant, { character_id: character.id, expected_revision: run.revision, script })
+    ).rejects.toThrow('bot_busy_or_paused')
+    await expect(
+      ready_gameplay_command(
+        f.store,
+        f.options.config,
+        { command, actor_id: 'actor', fence: f.lane.fence },
+        profession_context(),
+        f.clock.now
+      )
+    ).rejects.toThrow('execution_not_authorized')
+    await f.control.stop_behavior(f.grant, character.id)
+    expect((await f.store.read<Lane>(f.key))!.pending).toEqual(envelope)
+    expect(await journal.read()).toMatchObject(sent)
+    await expect(journal.admit()).rejects.toThrow('execution_not_authorized')
+    await f.tick()
+    expect((await f.get_run()).actions_started).toBe(1)
+    await f.runtime.stop()
   })
 
   test('idempotent script admission preserves metadata and replacement fences revisions', async () => {
     const f = await fixture()
-    const input = { idempotency_key: 'tree', script, decision_revision: 0, observation_revision: 1 }
+    const input = { idempotency_key: 'tree', script }
     expect((await f.control.start_behavior(f.grant, input)).id).toBe((await f.get_run()).id)
     await expect(
       f.control.start_behavior(f.grant, { ...input, script: { ...script, objective: { title: 'Different' } } })
@@ -284,8 +238,6 @@ describe('behavior runtime', () => {
         character_id: character.id,
         expected_revision: 0,
         script,
-        decision_revision: 0,
-        observation_revision: 1,
       })
     ).rejects.toThrow('behavior_revision_conflict')
     const replacement = { ...script, objective: { title: 'Revised', description: 'External AI authored' } }
@@ -293,47 +245,41 @@ describe('behavior runtime', () => {
       character_id: character.id,
       expected_revision: 1,
       script: replacement,
-      decision_revision: 0,
-      observation_revision: 1,
     })
     expect(next).toMatchObject({ revision: 2, script: replacement, actions_started: 0 })
     await f.runtime.stop()
   })
 
-  test('an uncertain submission waits on its exact envelope, is never resubmitted, and continues once recovered', async () => {
+  test('a sent command waits on its exact envelope, is never replaced, and continues once it is settled', async () => {
     const f = await fixture()
     try {
       await f.tick()
       const command = await f.get_command()
       const journal = f.journal(command)
-      const prepared = { digest: 'submitted-digest', bytes: new Uint8Array([1, 2, 3]), gas_budget_mist: '100' }
-      const signed = { ...prepared, signatures: ['exact-signature'] }
-      await journal.prepared(prepared)
-      await journal.signed(signed)
-      await journal.mark_submitting(signed)
+      await journal.sent({
+        digest: 'submitted-digest',
+        bytes: new Uint8Array([1, 2, 3]),
+        signatures: ['exact-signature'],
+      })
       const envelope = (await f.store.read<Lane>(f.key))!.pending
-      await put(f.store, `command:${command.id}`, { ...command, status: 'uncertain', error: 'response_lost' })
       await f.tick()
       const blocked = await f.get_run()
       const lane = (await f.store.read<Lane>(f.key))!
-      // Receipt recovery owns the envelope, so the run waits on it instead of yielding to the author.
-      expect(blocked).toMatchObject({ status: 'waiting', issue: 'command_uncertain' })
+      // The envelope is in flight, so the run waits on it instead of yielding to the author.
+      expect(blocked).toMatchObject({ status: 'waiting', issue: 'needs_resync' })
       expect(lane.pending).toEqual(envelope)
-      // The owner is told the wallet is unavailable while its command in flight is uncertain.
+      // The owner is told the wallet is active while its command is in flight.
       const held = lane.active_command ? await f.store.read<Command>(`command:${lane.active_command}`) : null
-      expect(wallet_state(f.bot, lane, held, [blocked.status], f.clock.now)).toBe('unavailable')
+      expect(wallet_state(f.bot, lane, held, [blocked.status], f.clock.now)).toBe('active')
       const told = await run_observation(f.store, lane, { bot_id: f.bot.id }, told_run)
-      expect(told.runs).toMatchObject([{ objective: script.objective, issue: 'command_uncertain' }])
+      expect(told.runs).toMatchObject([{ objective: script.objective, issue: 'needs_resync' }])
       await expect(
         f.control.replace_behavior(f.grant, {
           character_id: character.id,
           expected_revision: blocked.revision,
           script,
-          decision_revision: lane.decision_revision,
-          observation_revision: lane.observation_revision,
         })
       ).rejects.toThrow('bot_busy_or_paused')
-      await expect(journal.admit('submit')).rejects.toThrow('command_not_active')
       await f.tick()
       expect((await f.get_run()).actions_started).toBe(1)
       expect((await f.store.read<Lane>(f.key))!.pending).toEqual(envelope)
@@ -415,8 +361,8 @@ describe('behavior runtime', () => {
       const context = profession_context()
       await tick({
         ...context,
-        command: { ...context.command, observation_revision: lane.observation_revision },
-        snapshot: { ...context.snapshot, observation_revision: lane.observation_revision },
+        command: { ...context.command },
+        snapshot: { ...context.snapshot },
       })
       expect(await f.get_run()).toMatchObject({ actions_started: 1, pending_node: 'root/0' })
       expect((await f.get_command()).kind).toBe('gather')
@@ -457,8 +403,6 @@ describe('actor contract pause', () => {
       idempotency_key: 'pause-before-execution',
       kind: 'fight_turn',
       payload: f.command.payload,
-      decision_revision: lane.decision_revision,
-      observation_revision: lane.observation_revision,
     })
     const tick = async () => {
       await f.runtime.tick()

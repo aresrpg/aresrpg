@@ -4,10 +4,9 @@
 import { ExternalLink } from 'lucide-react'
 
 import { env } from '../env.ts'
-import { explorer_object_url } from '../explorer.ts'
+import { explorer_object_url, is_chain_object } from '../explorer.ts'
 import type { AppCopy } from '../i18n/copy.ts'
 
-/** Templates and local-demo identities are not chain objects. */
 export const ObjectExplorerLink = ({
   object_id,
   hidden,
@@ -26,7 +25,7 @@ export const ObjectExplorerLink = ({
   className?: string
   onClick?: () => void
 }>) => {
-  if (hidden || !object_id || !/^0x[0-9a-f]{64}$/i.test(object_id)) return null
+  if (hidden || !is_chain_object(object_id)) return null
   const label = copy.ui.view_on_suivision
   return (
     <a

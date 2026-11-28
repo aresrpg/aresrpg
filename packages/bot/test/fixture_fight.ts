@@ -12,7 +12,6 @@ import { fromBase64 } from '@mysten/sui/utils'
 
 import mobs from '../../../seed/content/mobs.json'
 import { fixture as fight_checkpoint } from '../../fight/test/helpers.ts'
-import { captured, conflict_digest } from '../../sdk/test/helpers/transaction_conflict.ts'
 import { create_actor_runtime } from '../src/actor_runtime.ts'
 import type { BehaviorRun } from '../src/behavior_script.ts'
 import { empty_behavior_memory } from '../src/behavior_tree.ts'
@@ -75,8 +74,6 @@ export const fight_context = (
     fingerprint: 'fixture',
     kind: 'observe',
     payload: {},
-    decision_revision: 0,
-    observation_revision: 1,
     status: 'accepted',
   },
   snapshot: {
@@ -85,7 +82,6 @@ export const fight_context = (
     fights: { [fight_id]: row_of(checkpoint) },
     clock: { chain_ms, observed_at: now },
     observed_at: now,
-    observation_revision: 1,
     ready: true,
     frozen: false,
     indexing_lag: 0,
@@ -155,8 +151,6 @@ export const signed_fixture = async (store?: ControlStore) => {
       checkpoint_id: fight_checkpoint_id(row),
       actions: [],
     },
-    decision_revision: 1,
-    observation_revision: 7,
     status: 'executing',
   }
   const tx = new Transaction()
@@ -227,18 +221,14 @@ export const signed_fixture = async (store?: ControlStore) => {
   await put(f.store, `command:${command.id}`, command)
   await put(f.store, lane_key, {
     ...lane,
-    observation_revision: 7,
-    decision_revision: 1,
     active_command: command.id,
     latest_command: command.id,
     pending: {
       command_id: command.id,
       grant_id: f.grant.id,
       digest,
-      phase: 'signed',
       bytes: Buffer.from(bytes).toString('base64'),
       signatures: [signature],
-      gas_budget_mist: '1000',
     },
   })
   return {
@@ -269,49 +259,34 @@ export const fresh_intent = async (f: Signed, store: ControlStore, key: string) 
     idempotency_key: key,
     kind: 'fight_turn',
     payload: f.command.payload,
-    decision_revision: lane.decision_revision,
-    observation_revision: lane.observation_revision,
   })
   await signed_pass(f)
   return (await store.read<Command>(`command:${command.id}`))!
 }
-export const conflict_recovery = async (base: ControlStore, lose_ack: boolean) => {
+/** The network gives no receipt for the same bytes sent again: the command fails and the wallet is free,
+ * also when the reply to that commit is lost. Only a fresh intent signs again, and it signs new bytes. */
+export const released_recovery = async (base: ControlStore, lose_ack: boolean) => {
   let lost = false
   const store: ControlStore = {
     ...base,
     transaction: async (keys, operation) => {
       const result = await base.transaction(keys, operation)
       const command = await base.read<Command>('command:signed')
-      if ([lose_ack, !lost, command?.error === 'transaction_input_consumed'].every(Boolean)) {
+      if ([lose_ack, !lost, command?.error === 'executed_without_receipt'].every(Boolean)) {
         lost = true
-        throw new Error('reply lost after durable conflict commit')
+        throw new Error('reply lost after the release commit')
       }
       return result
     },
   }
   const f = await signed_fixture(store)
-  const [changed, ...unchanged] = captured.Transaction.effects.changedObjects
-  const owned = {
-    ...changed!,
-    objectId: `0x${'1'.repeat(64)}`,
-    inputVersion: '1',
-    inputDigest: '11111111111111111111111111111111',
-    inputOwner: { AddressOwner: f.bot.address },
-    outputVersion: '2',
-  }
-  const effects = { ...captured.Transaction.effects, changedObjects: [owned, ...unchanged] }
-  const proof = { ...captured, Transaction: { ...captured.Transaction, effects } }
-  const read_objects = f.client.core.getObjects
+  const send = f.client.core.executeTransaction
+  const network = { silent: true }
   Object.assign(f.client.core, {
-    waitForTransaction: async () => Promise.reject(new Error('original receipt unavailable')),
-    getObjects: async (input: Parameters<typeof read_objects>[0]) => ({
-      objects: (await read_objects(input)).objects.map((row) => ({ ...row, previousTransaction: conflict_digest })),
-    }),
-    getTransaction: async () => proof,
-  })
-  await f.store.transaction([f.lane_key], async (tx) => {
-    const lane = (await tx.get<Lane>(f.lane_key))!
-    await tx.put(f.lane_key, { ...lane, pending: { ...lane.pending!, phase: 'submitting' } })
+    executeTransaction: async (input: Parameters<typeof send>[0]) => {
+      if (network.silent) throw new Error('fixture network silent')
+      return send(input)
+    },
   })
   try {
     await signed_pass(f)
@@ -321,6 +296,7 @@ export const conflict_recovery = async (base: ControlStore, lose_ack: boolean) =
       f.submissions.length,
       lost,
     ]).toEqual(['failed', null, 0, lose_ack])
+    network.silent = false
     expect((await fresh_intent(f, store, 'explicit-new-intent')).status).toBe('completed')
     expect(f.submissions).toHaveLength(1)
     expect(f.submissions[0]).not.toEqual(f.bytes)
@@ -405,7 +381,7 @@ export const combat_fixture = async (checkpoint = placement()) => {
     address: bot.address,
     now,
     freshness_ms: config.observation_freshness_ms,
-    command: { ...run_observation(run), observation_revision: 1 },
+    command: { ...run_observation(run) },
     snapshot: {
       characters: [fighter()],
       fights: { [fight_id]: row_of(checkpoint) },
@@ -416,7 +392,6 @@ export const combat_fixture = async (checkpoint = placement()) => {
       tracked_zones: {},
       clock: { chain_ms: now, observed_at: now },
       observed_at: now,
-      observation_revision: 1,
       ready: true,
       frozen: false,
       indexing_lag: 0,

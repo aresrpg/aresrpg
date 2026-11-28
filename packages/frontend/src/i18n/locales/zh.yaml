@@ -3285,7 +3285,6 @@ agent_page:
   error_character_name_taken: '这个名字已被占用。请换一个。'
   error_funding_required: '机器人的SUI不足。请为机器人充值SUI后再试。'
   error_command_failed: '操作未完成。请查看你的英雄，然后重试。'
-  error_outcome_unknown: '无法确认操作是否完成。请先查看你的英雄，再重试。'
   error_chain_refused: '游戏规则拒绝了此操作，未消耗任何东西。请查看你的英雄，然后重试。'
   error_chain_failed: '操作已执行，但被游戏规则中止。只消耗了网络费用。'
   error_executed_without_receipt: '操作已发送，但结果没有返回。请先查看你的英雄，再重试。'

@@ -228,10 +228,7 @@ describe('vertical', () => {
       })
       await runtime.tick()
       await runtime.settle()
-      const observed = await call<{ observation_revision: number; decision_revision: number; state: string }>(
-        'bot_observe',
-        {}
-      )
+      const observed = await call<{ state: string }>('bot_observe', {})
       expect(observed.state).toBe('awaiting_ai')
       const turn = {
         character_id: fight.character_id,
@@ -242,8 +239,6 @@ describe('vertical', () => {
       }
       const accepted = await call<{ command_id: string }>('bot_fight_turn', {
         idempotency_key: 'one-turn',
-        observation_revision: observed.observation_revision,
-        decision_revision: observed.decision_revision,
         action: turn,
       })
       await runtime.tick()

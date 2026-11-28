@@ -82,11 +82,7 @@ const refusal_error = (refusal: string): Error =>
     : new Error(`[sdk] dry run failed — transaction NOT submitted (zero gas): ${refusal}`)
 export const transaction_resolution_error = (error: unknown): unknown => {
   const message = error instanceof Error ? error.message : String(error)
-  if (
-    /^\[sdk\] (?:transaction (?:outcome unknown:|\S+ failed on-chain:)|previous transaction|durable transaction)/.test(
-      message
-    )
-  )
+  if (/^\[sdk\] (?:transaction (?:outcome unknown:|\S+ failed on-chain:)|previous transaction)/.test(message))
     return error
   if (GAS_BUDGET_REFUSAL.test(message)) return refusal_error(message)
   if (message.includes('NOT submitted')) return error
@@ -112,11 +108,7 @@ export const gas_refusal = (message: string): boolean => GAS_REFUSAL.test(messag
 /** Display classification never authorizes a retry; the executor still owns recovery. */
 export const transaction_failure_kind = (error: unknown): 'uncertain' | 'refused' | 'funding' | 'failed' => {
   const message = readable_transaction_error(error)
-  if (
-    /^\[sdk\] (?:transaction outcome unknown:|previous transaction|durable transaction|invalid pending transaction)/.test(
-      message
-    )
-  )
+  if (/^\[sdk\] (?:transaction outcome unknown:|previous transaction|invalid pending transaction)/.test(message))
     return 'uncertain'
   if (transaction_signature_refused(error)) return 'refused'
   if (pre_submission_failure(error) && gas_refusal(message)) return 'funding'

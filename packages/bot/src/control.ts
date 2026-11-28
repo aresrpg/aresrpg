@@ -27,10 +27,8 @@ export type Envelope = Readonly<{
   command_id: string
   grant_id: string
   digest: string
-  phase: 'prepared' | 'signed' | 'submitting'
   bytes: string
-  signatures?: readonly string[]
-  gas_budget_mist: string
+  signatures: readonly string[]
   include?: object
   gas_scope?: string
   gas_payer?: string
@@ -55,8 +53,6 @@ export type Lane = Readonly<{
   actor_id: string
   fence: number
   lease_until: number
-  decision_revision: number
-  observation_revision: number
   observed_at: number
   needs_resync: boolean
   paused: boolean
@@ -82,17 +78,16 @@ export interface Command {
   readonly fingerprint: string
   readonly kind: 'observe' | GameplayActionName
   readonly payload: Readonly<Record<string, unknown>>
-  readonly decision_revision: number
-  readonly observation_revision: number
-  readonly status: 'accepted' | 'executing' | 'completed' | 'failed' | 'uncertain' | 'cancelled'
+  readonly status: 'accepted' | 'executing' | 'completed' | 'failed' | 'cancelled'
   readonly result?: unknown
   /** The certified receipt, settled with result; process-local and never returned to a client. */
   readonly receipt?: Receipt
   readonly error?: string
   /** The SUI balance a funding refusal was judged against; its run waits until the wallet holds more. */
   readonly funding_balance_mist?: string
-  /** When a command was refused before submission, at no gas cost; its run may try again on a clock. */
-  readonly refused_at?: number
+  /** When a command ended. A failed one is tried again, and the effect of a completed one is no longer
+   * waited for, once the retry delay has passed. */
+  readonly ended_at?: number
 }
 /** Existing envelope/command work precedes objectives which depend on its reconciliation. */
 export const lane_work_key = (key: string, lane: Lane | null): string => {
@@ -105,8 +100,6 @@ export const empty_lane = (bot: Pick<Bot, 'network' | 'address'>): Lane => ({
   actor_id: '',
   fence: 0,
   lease_until: 0,
-  decision_revision: 0,
-  observation_revision: 0,
   observed_at: 0,
   needs_resync: true,
   paused: false,
@@ -181,7 +174,6 @@ export const create_control_service = (
         fight_replays: undefined,
         catalogue_receipts: undefined,
         observed_at: 0,
-        decision_revision: previous.decision_revision + Number(previous.fence > 0),
         actor_id,
         fence: previous.fence + 1,
         lease_until: now() + lease_ms,
@@ -196,12 +188,11 @@ export const create_control_service = (
       const lane = assert_lease(await tx.get<Lane>(key), actor_id, fence, now())
       await tx.put(key, { ...lane, lease_until: now() + lease_ms })
     })
-  const observed = async (key: string, actor_id: string, fence: number, ready: boolean, changed = true) =>
+  const observed = async (key: string, actor_id: string, fence: number, ready: boolean) =>
     store.transaction([key], async (tx) => {
       const lane = assert_lease(await tx.get<Lane>(key), actor_id, fence, now())
       await tx.put(key, {
         ...lane,
-        observation_revision: lane.observation_revision + Number(changed),
         observed_at: now(),
         needs_resync: [!ready, lane.reconciliation_command].some(Boolean),
       })
@@ -212,8 +203,6 @@ export const create_control_service = (
       idempotency_key: string
       kind: GameplayActionName
       payload: Readonly<Record<string, unknown>>
-      decision_revision: number
-      observation_revision: number
     }>
   ) => {
     parse_gameplay_action(input.kind, input.payload)
@@ -233,7 +222,7 @@ export const create_control_service = (
       const lane = (await tx.get<Lane>(lane_key)) ?? empty_lane(grant)
       if (lane.direct && lane.direct !== held) throw new Error('bot_busy_or_paused')
       const waiting = held ? await tx.get<Command>(`command:${held}`) : null
-      queue_command(current, lane, waiting, input, now(), freshness_ms)
+      queue_command(current, lane, waiting, input.kind, now(), freshness_ms)
       // Like a hero's run, a queued command never advances the wallet decision: it must not fence a neighbour.
       const command: Command = {
         id,
@@ -243,8 +232,6 @@ export const create_control_service = (
         fingerprint,
         kind: input.kind,
         payload: input.payload,
-        decision_revision: lane.decision_revision,
-        observation_revision: lane.observation_revision,
         status: 'accepted',
       }
       await tx.put(`command:${id}`, command)
@@ -264,11 +251,11 @@ export const create_control_service = (
     await store.transaction([key, `grant:${grant.id}`, `bot:${grant.bot_id}`], async (tx) => {
       await authorize(tx.get, config, grant, CONTROL_SCOPES.pause, now())
       const lane = (await tx.get<Lane>(key)) ?? empty_lane(grant)
-      await tx.put(key, { ...lane, paused: true, decision_revision: lane.decision_revision + 1 })
+      await tx.put(key, { ...lane, paused: true })
     })
     return { paused: true, notice: 'Already signed or submitted transactions may still settle.' }
   }
-  const resume = async (grant: Grant, decision_revision: number, observation_revision: number) => {
+  const resume = async (grant: Grant) => {
     const key = lane_key_for(grant)
     await store.transaction([key, `grant:${grant.id}`, `bot:${grant.bot_id}`], async (tx) => {
       await authorize(tx.get, config, grant, CONTROL_SCOPES.resume, now())
@@ -279,11 +266,9 @@ export const create_control_service = (
         lane.needs_resync,
         lane.lease_until <= now(),
         lane.observed_at + freshness_ms <= now(),
-        lane.decision_revision !== decision_revision,
-        lane.observation_revision !== observation_revision,
       ]
       if (unsafe.some(Boolean)) throw new Error('needs_resync_or_reconciliation')
-      await tx.put(key, { ...lane, paused: false, decision_revision: lane.decision_revision + 1 })
+      await tx.put(key, { ...lane, paused: false })
     })
     return { paused: false }
   }

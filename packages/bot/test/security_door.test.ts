@@ -305,13 +305,10 @@ test('S8 S9 accounts stay apart over HTTP and MCP; forged proofs establish no se
     lease_until: Date.now() + 60000,
     needs_resync: false,
     observed_at: Date.now(),
-    observation_revision: 1,
   })
   const grant = (await store.read<Grant>(`grant:${observed.structuredContent.grant_id}`))!
   const run = await create_behavior_control(store, fixture_config, Date.now).start_behavior(grant, {
     idempotency_key: 'alice-hero',
-    decision_revision: 0,
-    observation_revision: 1,
     script: {
       version: '1',
       objective: { title: 'Gather' },

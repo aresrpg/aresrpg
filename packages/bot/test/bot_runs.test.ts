@@ -58,7 +58,6 @@ describe('hero runs', () => {
     await f.settle(second.id)
     await f.tick(first.id)
     expect((await f.run(first.id)).consumed_command_id).toBe(signed.id)
-    expect((await f.lane()).decision_revision).toBe(0)
     await f.runtime.stop()
   })
 
@@ -78,9 +77,9 @@ describe('hero runs', () => {
     // The owner's queue pass, not the stop, frees the slot.
     await f.pass()
     expect((await f.lane()).runs).toEqual({ [character.id]: first.id })
-    await journal.admit('prepare')
+    await journal.admit()
     await f.control.stop_behavior(f.grant, character.id)
-    await expect(journal.admit('prepare')).rejects.toThrow('execution_not_authorized')
+    await expect(journal.admit()).rejects.toThrow('execution_not_authorized')
     await f.pass()
     expect((await f.lane()).runs).toEqual({})
     // A stopped hero frees its slot for a new run, once its own admitted command has drained.
@@ -88,8 +87,6 @@ describe('hero runs', () => {
       f.control.start_behavior(f.grant, {
         idempotency_key: 'again',
         script: tree(character_id),
-        decision_revision: 0,
-        observation_revision: 1,
       })
     expect((await f.start(ally.id)).status).toBe('stopped')
     expect((await again(ally.id)).status).toBe('active')
@@ -106,8 +103,6 @@ describe('hero runs', () => {
       f.control.start_behavior(f.grant, {
         idempotency_key: 'twice',
         script: tree(character.id),
-        decision_revision: 0,
-        observation_revision: 1,
       })
     ).rejects.toThrow('behavior_running')
     const two_heroes = {
@@ -168,8 +163,6 @@ describe('hero runs', () => {
       character_id: character.id,
       expected_revision: 1,
       script: tree(character.id, 'Adopted'),
-      decision_revision: 0,
-      observation_revision: 1,
     })
     expect(adopted).toMatchObject({ grant_id: 'second', status: 'active', character_id: character.id })
     await f.tick(started_run.id)
@@ -263,7 +256,6 @@ describe('direct commands', () => {
     idempotency_key = 'buy',
     item_type = 'lorito_key'
   ) => {
-    const { decision_revision, observation_revision } = await f.lane()
     return f.control.accept(f.grant, {
       idempotency_key,
       kind: 'market_buy',
@@ -277,8 +269,6 @@ describe('direct commands', () => {
         price_mist: '1000',
         max_total_mist: '1100',
       },
-      decision_revision,
-      observation_revision,
     })
   }
   const status_of = async (f: Awaited<ReturnType<typeof fixture>>, command_id: string) =>
@@ -292,7 +282,7 @@ describe('direct commands', () => {
     // The first hero is signing: the purchase is admitted as a queue entry and replaces nothing.
     const buy = await direct(f, ally.id)
     expect(buy.status).toBe('accepted')
-    expect(await f.lane()).toMatchObject({ active_command: signing.id, direct: buy.id, decision_revision: 0 })
+    expect(await f.lane()).toMatchObject({ active_command: signing.id, direct: buy.id })
     expect(await f.pass()).toBeNull()
     expect(await status_of(f, signing.id)).toBe('accepted')
     // A wallet holds one direct command at a time.
@@ -324,21 +314,6 @@ describe('direct commands', () => {
     const next = await direct(f, character.id, 'next')
     expect((await f.lane()).direct).toBe(next.id)
     expect(await status_of(f, buy.id)).toBeUndefined()
-    await f.runtime.stop()
-  })
-
-  test('an unknown outcome of a direct command stays uncertain and is never asked to sign again', async () => {
-    const f = await fixture()
-    const hero = await f.start(character.id)
-    const buy = await direct(f, character.id)
-    expect(await f.pass()).toMatchObject({ id: buy.id })
-    // The submission was lost after signing: the outcome is unknown and the slot is released.
-    await put(f.store, `command:${buy.id}`, { ...buy, status: 'uncertain', error: 'Error: connection lost' })
-    await put(f.store, f.key, { ...(await f.lane()), active_command: null })
-    for (const _ of [1, 2, 3]) expect(await f.pass()).toBeNull()
-    expect(await status_of(f, buy.id)).toBe('uncertain')
-    expect((await f.lane()).active_command).toBe((await f.run(hero.id)).last_command_id)
-    expect(await f.store.scan_keys('command:', 10)).toHaveLength(2)
     await f.runtime.stop()
   })
 
@@ -438,7 +413,7 @@ describe('behavior tally', () => {
   test('a run pays until its receipts reach the cap, then ends: its tally is the sum of the receipts', async () => {
     const f = await fixture()
     const start = (script: BehaviorScript, idempotency_key: string) =>
-      f.control.start_behavior(f.grant, { idempotency_key, script, decision_revision: 0, observation_revision: 1 })
+      f.control.start_behavior(f.grant, { idempotency_key, script })
     const run = await start(capped_gather, 'capped')
     /** Sign, settle from a certified receipt, then observe its effect: the signing slot is free again. */
     const settle = async (success = true) => {
@@ -449,17 +424,16 @@ describe('behavior tally', () => {
         () => ({ command, actor_id: 'actor', fence: f.first_fence }),
         () => f.clock.now
       )
-      const prepared = { digest: command.id, bytes: new Uint8Array([1]), gas_budget_mist: '100' }
-      await journal.prepared(prepared)
-      await journal.settled(receipt(command.id, success), { ...prepared, phase: 'submitted' })
+      const record = { digest: command.id, phase: 'submitted' as const }
+      await journal.sent({ digest: command.id, bytes: new Uint8Array([1]), signatures: ['signature'] })
+      await journal.settled(receipt(command.id, success), record)
       // The same receipt delivered again charges nothing more.
-      await journal.settled(receipt(command.id, success), { ...prepared, phase: 'submitted' })
+      await journal.settled(receipt(command.id, success), record)
       const lane = await f.lane()
       await put(f.store, f.key, {
         ...lane,
         reconciliation_command: null,
         needs_resync: false,
-        observation_revision: lane.observation_revision + 1,
       })
     }
     const fees = async () => run_tally(await f.run(run.id)).fees_mist
@@ -473,6 +447,11 @@ describe('behavior tally', () => {
     // A transaction that executed and failed paid its gas too.
     await settle(false)
     expect(await fees()).toBe('46')
+    // A failed command is followed after the retry delay.
+    expect(await f.tick(run.id)).toBe('waiting')
+    f.clock.now += f.options.config.refusal_retry_ms
+    const renewed = { lease_until: f.clock.now + 10000, observed_at: f.clock.now }
+    await put(f.store, f.key, { ...(await f.lane()), ...renewed })
     expect(await act()).toBe('active')
     await settle()
     // The third receipt crossed the cap: 69 MIST, 19 over, less than the one transaction that crossed it.

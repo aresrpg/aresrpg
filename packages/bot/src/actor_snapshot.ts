@@ -33,7 +33,6 @@ export type ActorSnapshot = ActorWorld &
     clock: ChainClock
     observed_at: number
     ready: boolean
-    observation_revision: number
     frozen: boolean | null
     indexing_lag: number | null
   }>
@@ -121,7 +120,6 @@ export const empty_snapshot = (): ActorSnapshot => ({
   clock: null,
   observed_at: 0,
   ready: false,
-  observation_revision: 0,
   frozen: null,
   indexing_lag: null,
 })
@@ -206,19 +204,6 @@ export const reduce_actor_snapshot = (
     observed_at: now,
   }
 }
-const semantic_snapshot = (value: ActorSnapshot) =>
-  JSON.stringify([
-    value.inventory,
-    value.characters,
-    value.fights,
-    value.fight_phases,
-    value.kolizeums,
-    value.tournaments,
-    value.zones,
-    value.tracked_zones,
-    value.frozen,
-    value.ready,
-  ])
 /**
  * The fights a hero is seated in whose state the wallet cannot use: none arrived, or the one it holds is older than
  * what the game announced. The server sends a state when a fight changes, and an idle fight does not change, so
@@ -233,7 +218,6 @@ export const actor_snapshot_transition = (previous: ActorSnapshot, state: AgentC
   const snapshot = reduce_actor_snapshot(previous, state, now)
   return {
     snapshot,
-    changed: semantic_snapshot(previous) !== semantic_snapshot(snapshot),
     resync_fights: awaited_fights(snapshot).filter((id) => !awaited_fights(previous).includes(id)),
     became_ready: snapshot.ready && !previous.ready,
   }

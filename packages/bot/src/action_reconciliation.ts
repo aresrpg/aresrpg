@@ -135,13 +135,16 @@ const character_projected = (
         projected_fight(command, context))
 }
 
-/** Receipt settlement and packet delivery may occur in either order. The same proof handles both. */
+/** Receipt settlement and packet delivery may occur in either order. The same proof handles both.
+ * An effect that has not appeared after `retry_ms` is no longer waited for: the wallet decides from the
+ * game as it is read then, and the dry run refuses an action that state does not allow. */
 export const reconcile_action = async (
   store: ControlStore,
   lane_key: string,
   actor_id: string,
   fence: number,
   context: GameplayContext,
+  retry_ms: number,
   now: number
 ) => {
   const retained = await store.read<Lane>(lane_key)
@@ -150,13 +153,9 @@ export const reconcile_action = async (
   await store.transaction([lane_key, command_key], async (tx) => {
     const lane = assert_lease(await tx.get<Lane>(lane_key), actor_id, fence, now)
     const command = await tx.get<Command>(command_key)
-    if (
-      lane.pending ||
-      lane.reconciliation_command !== command?.id ||
-      lane.observation_revision !== context.snapshot.observation_revision
-    )
-      return
-    if (!command?.receipt || !action_projected(command, command.receipt, context)) return
+    if (lane.pending || lane.reconciliation_command !== command?.id) return
+    const overdue = now >= (command?.ended_at ?? 0) + retry_ms
+    if (!overdue && !(command?.receipt && action_projected(command, command.receipt, context))) return
     await tx.put(lane_key, { ...lane, reconciliation_command: null, needs_resync: false })
   })
 }

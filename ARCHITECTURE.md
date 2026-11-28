@@ -350,9 +350,8 @@ executes them. A restart starts each active tree again from its root on fresh ob
 can repeat; there is no exactly-once guarantee.
 
 Processes. A durable lease per wallet keeps one owner process and fences the others. Owner reads and controls reach
-that process through Redis pub/sub, never a stored queue. A process holding a submitted envelope keeps renewing its
-lease; a lost lease reports the command uncertain. A server close of the bot's socket is a fact: the next pass that
-needs it reconnects under the same lease.
+that process through Redis pub/sub, never a stored queue. A server close of the bot's socket is a fact: the next pass
+that needs it reconnects under the same lease.
 
 OAuth uses S256 PKCE, exact registered redirects and the exact MCP resource. Consent binds the bot's address,
 descriptor and generation, the owner, client, scopes and policy revision. Only token hashes persist; refresh rotation
@@ -368,9 +367,11 @@ signature at a time. A direct command (`bot_<action>`) is a one-shot entry of th
 time. Failure handling:
 
 - A domain refusal fails its leaf, so a selector may take another branch.
-- A failed or cancelled command selects again only when a fact it was judged on has moved. A refusal before
-  submission is also retried after `BOT_REFUSAL_RETRY_MS` (30 s, `packages/bot/src/config.ts`).
-- An uncertain command waits for receipt recovery and is never signed again.
+- A failed or cancelled command selects again after `BOT_REFUSAL_RETRY_MS` (30 s, `packages/bot/src/config.ts`);
+  an unfunded payment, once the wallet holds more.
+- A transaction sent with no receipt is sent once more as the same signed bytes. Without a receipt again, its command
+  fails as `executed_without_receipt` and the wallet reads the game again. No command state needs an outside exit.
+- A completed action waits for its effect in the game state, for at most `BOT_REFUSAL_RETRY_MS`.
 
 Team play emerges from per-hero trees; there is no team controller. The dungeon key rule (`raid_entrants`) lives in
 `packages/bot/src/behavior_team.ts`; area rules (`area_contains`) live in `packages/bot/src/target_constraints.ts`.

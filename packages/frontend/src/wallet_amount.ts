@@ -25,6 +25,12 @@ export const format_sui = (mist: bigint, fraction_digits = 2, locale?: string): 
   return `${negative ? '-' : ''}${whole}${separator}${fraction}`
 }
 
+/** A nine-decimal amount for a dashboard: exact to two decimals below 1,000, then short (1.5K, 1.7M). */
+export const format_sui_short = (mist: bigint, locale?: string): string =>
+  mist < 1_000n * MIST_PER_SUI
+    ? format_sui(mist, 2, locale)
+    : new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(mist / MIST_PER_SUI)
+
 /** Display-only token amount truncated to six significant digits; wallets confirm the exact value. */
 export const format_token = (amount: bigint, decimals: number): string => {
   const base = 10n ** BigInt(decimals)

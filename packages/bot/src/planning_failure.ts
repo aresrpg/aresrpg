@@ -99,7 +99,7 @@ export const planning_blocker = <Run extends Readonly<{ id: string; revision?: n
 }
 
 /** Reuse the SDK display classification; persisted raw errors never enter objective copy.
- * This is explanation only, never permission to retry a failed or uncertain command. */
+ * This is explanation only, never permission to retry a failed command. */
 export const command_issue = (status: string, error: unknown): string => {
   if (status !== 'failed') return `command_${status}`
   const failure = new Error(String(error).replace(/^Error: /, ''))
@@ -107,9 +107,6 @@ export const command_issue = (status: string, error: unknown): string => {
   if (known) return known.issue
   const kind = transaction_failure_kind(failure)
   if (kind === 'funding') return 'funding_required'
-  // Only a submission whose own result is not known: a command refused because an earlier one is still
-  // being settled was never sent.
-  if (kind === 'uncertain' && failure.message.includes('transaction outcome unknown')) return 'outcome_unknown'
   // The chain's own refusal, named by our Move module, function and abort code: refused before signing
   // spent nothing, a transaction that ran and failed spent its gas.
   const abort = move_abort(failure)

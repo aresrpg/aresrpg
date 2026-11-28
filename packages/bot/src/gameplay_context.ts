@@ -131,10 +131,7 @@ export const gameplay_observation_ready = (context: Pick<GameplayContext, 'snaps
   }
 }
 
-export const assert_fresh = (context: GameplayContext) => {
-  if (context.command.observation_revision !== context.snapshot.observation_revision) throw new Error('needs_resync')
-  return gameplay_observed_ms(context)
-}
+export const assert_fresh = (context: GameplayContext) => gameplay_observed_ms(context)
 export const owned_character = (context: GameplayContext, character_id: string): CharacterRow => {
   const character = context.snapshot.characters.find(({ id }) => id === character_id)
   if (!character) throw new Error('character_authority_mismatch')

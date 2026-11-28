@@ -3297,7 +3297,6 @@ agent_page:
   error_character_name_taken: 'その名前はすでに使われています。別の名前を選んでください。'
   error_funding_required: 'ボットのSUIが足りません。ボットにSUIを追加してから、もう一度お試しください。'
   error_command_failed: '実行できませんでした。ヒーローの状態を確認してから、もう一度お試しください。'
-  error_outcome_unknown: '実行されたかどうかを確認できませんでした。もう一度試す前にヒーローの状態を確認してください。'
   error_chain_refused: 'ゲームのルールにより拒否されました。何も消費されていません。ヒーローの状態を確認してから、もう一度お試しください。'
   error_chain_failed: '実行されましたが、ゲームのルールにより中断されました。消費されたのはネットワーク手数料のみです。'
   error_executed_without_receipt: '送信されましたが、結果が戻りませんでした。もう一度試す前にヒーローの状態を確認してください。'

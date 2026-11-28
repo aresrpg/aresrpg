@@ -98,9 +98,7 @@ test('S4 signed consent binds the reviewed descriptor: a replacement before auth
 
 test('40 HTTP consent and token reach MCP: initialize, list, observe without commands, identity without credentials, then revoke', async () => {
   let ready = false
-  const f = http_fixture(undefined, undefined, async () =>
-    ready ? { state: 'awaiting_ai', observation_revision: 7 } : { status: 'pending' }
-  )
+  const f = http_fixture(undefined, undefined, async () => (ready ? { state: 'awaiting_ai' } : { status: 'pending' }))
   const c = await connect_bot(f)
   const rpc = (body: object, token: string | undefined = c.access_token) =>
     f.json<{ result: { instructions: string; tools: unknown }; error?: { code: number } }>('/mcp', body, token)
@@ -123,7 +121,7 @@ test('40 HTTP consent and token reach MCP: initialize, list, observe without com
   expect((await f.call(c.access_token, 'bot_observe')).structuredContent).toEqual({ status: 'pending' })
   ready = true
   const observed = await f.call(c.access_token, 'bot_observe')
-  expect(observed.structuredContent).toEqual({ state: 'awaiting_ai', observation_revision: 7 })
+  expect(observed.structuredContent).toEqual({ state: 'awaiting_ai' })
   expect(JSON.stringify(observed)).not.toContain('discord.gg')
   expect((await rpc({ jsonrpc: '1.0', id: 1, method: 'tools/list' })).error!.code).toBe(-32600)
   expect(await f.call(c.access_token, 'arbitrary_sign')).toMatchObject({
@@ -192,6 +190,17 @@ test('15 MCP arguments are checked once against each tool schema; reads and refu
     ['bot_observe', { spells: [''] }],
   ] as const)
     expect(await f.call(token, name, args)).toMatchObject(refused())
+  // The refusal names the argument that does not fit, by the tool's own name for it, so a client can repair it.
+  expect((await f.call(token, 'bot_zones', { mobs: 'yes' })).structuredContent).toEqual({
+    error: 'invalid_argument',
+    argument: 'mobs',
+  })
+  expect((await f.call(token, 'bot_item_stacks', {})).structuredContent.argument).toBe('item_type')
+  // A nested value sent as its JSON text is read as that value; text that is not what the schema accepts is refused.
+  expect((await f.call(token, 'bot_observe', { spells: '["Tricky Trap"]' })).structuredContent).toEqual({
+    spells: ['Tricky Trap'],
+  })
+  expect(await f.call(token, 'bot_observe', { spells: '[1]' })).toMatchObject(refused())
   expect((await f.call(token, 'bot_observe', { spells: ['Tricky Trap', 'Tricky Trap'] })).structuredContent).toEqual({
     spells: ['Tricky Trap'],
   })
@@ -226,12 +235,12 @@ test('15 MCP arguments are checked once against each tool schema; reads and refu
   for (const plan of [null, { ...fight_plan, actions: [{ type: 'end_turn' }] }])
     expect((await f.call(token, 'bot_observe', { fight_plan: plan })).isError).toBe(true)
   // A gameplay tool refuses an unknown field, a malformed id and an action of another kind.
-  const envelope = { idempotency_key: 'k', decision_revision: 0, observation_revision: 0 }
+  const envelope = { idempotency_key: 'k' }
   expect(await f.call(token, 'bot_gather', { ...envelope, action: {}, extra: 1 })).toMatchObject(refused())
   expect(
     await f.call(token, 'bot_fight_forfeit', { ...envelope, action: { character_id: 'not-an-id' } })
   ).toMatchObject(refused('invalid_gameplay_payload'))
-  expect(await f.call(token, 'bot_resume', { decision_revision: -1, observation_revision: 0 })).toMatchObject(refused())
+  expect(await f.call(token, 'bot_resume', { extra: 1 })).toMatchObject(refused())
   // Without an observation runtime a read is refused as such, never answered from storage.
   expect(await http_fixture(f.store).call(token, 'bot_observe')).toMatchObject(refused('observation_unavailable'))
   expect(await f.store.scan_keys('command:', 100)).toEqual([])

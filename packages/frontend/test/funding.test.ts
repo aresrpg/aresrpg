@@ -33,7 +33,7 @@ import { LOCALES } from '../src/i18n/locale.ts'
 import { SITE_MODULES } from '../src/site_modules.ts'
 import { evm_send } from '../src/wallet/evm_funding.ts'
 import { solana_balances, solana_send } from '../src/wallet/solana_funding.ts'
-import { format_sui, format_token, parse_sui_amount } from '../src/wallet_amount.ts'
+import { format_sui, format_sui_short, format_token, parse_sui_amount } from '../src/wallet_amount.ts'
 
 import captured from './fixtures/near_quote.json' with { type: 'json' }
 import solana_quote from './fixtures/near_solana_quote.json' with { type: 'json' }
@@ -101,6 +101,11 @@ test('every locale names the reserved fee, and a split-coin failure is translate
   expect(format_token(4_687_123_001_203_636n, 18)).toBe('0.00468712')
   expect(format_token(1_234_567_890n, 6)).toBe('1234.56')
   expect(format_sui(-20_000_000n, 4)).toBe('-0.0200')
+  // Dashboard amounts stay exact below 1,000 and turn short above it.
+  expect(format_sui_short(999_990_000_000n, 'en')).toBe('999.99')
+  expect(format_sui_short(1_000_000_000_000n, 'en')).toBe('1K')
+  expect(format_sui_short(1_500_000_000_000n, 'en')).toBe('1.5K')
+  expect(format_sui_short(1_742_445_550_000_000n, 'en')).toBe('1.7M')
 })
 
 // Captured from 1Click POST /v0/quote on 2026-10-25, correlation 61cbcac5-af97-40be-9668-3ef58c939f54.

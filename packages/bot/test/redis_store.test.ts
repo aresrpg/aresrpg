@@ -29,7 +29,6 @@ const lane = {
   fence: 1,
   lease_until: 100,
   paused: false,
-  decision_revision: 2,
   active_command: 'command-id',
   pending: { bytes: 'signed-bytes', digest: 'digest' },
   observed_at: 20,
@@ -264,7 +263,7 @@ integration(
       expect(recorded).toEqual([])
       await f.store.transaction([...history, 'command:pending', 'behavior:hero'], async (tx) => {
         for (const key of history) await tx.put(key, { status: 'completed' })
-        await tx.put('command:pending', { status: 'uncertain' })
+        await tx.put('command:pending', { status: 'executing' })
         await tx.put('behavior:hero', { id: 'hero', character_id: 'hero', status: 'waiting' })
       })
       expect(recorded).toEqual([['command:pending', 'behavior:hero']])
@@ -406,8 +405,6 @@ integration(
       const gather = { type: 'gather', character_id: character.id, item_type: resource.item_type, order: 'nearest' }
       const run = await control.start_behavior(grant, {
         idempotency_key: 'persistent',
-        decision_revision: 0,
-        observation_revision: 1,
         script: {
           version: '1',
           objective: { title: 'Observe then gather' },
@@ -478,13 +475,7 @@ integration(
       }
       expect(await run_tick({ ...next, run: restarted, context })).toBe('waiting')
       await next_control.observed(lane_key, 'replacement', next_lease.fence, true)
-      const revision = (await restored.read<Lane>(lane_key))!.observation_revision
-      const fresh = {
-        ...context,
-        command: { ...context.command, observation_revision: revision },
-        snapshot: { ...context.snapshot, observation_revision: revision },
-      }
-      await run_tick({ ...next, run: (await restored.read<BehaviorRun>(key))!, context: fresh })
+      await run_tick({ ...next, run: (await restored.read<BehaviorRun>(key))!, context })
       const resumed = (await restored.read<BehaviorRun>(key))!
       expect([resumed.actions_started, resumed.pending_node, resumed.last_command_id === command.id]).toEqual([
         1,

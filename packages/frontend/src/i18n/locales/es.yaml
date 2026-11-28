@@ -3315,7 +3315,6 @@ agent_page:
   error_character_name_taken: 'Ese nombre ya está en uso. Elige otro.'
   error_funding_required: 'Tu bot no tiene suficiente SUI para esto. Añade SUI a tu bot e inténtalo de nuevo.'
   error_command_failed: 'La acción no se completó. Mira a tu héroe y vuelve a intentarlo.'
-  error_outcome_unknown: 'No pudimos confirmar si la acción se completó. Mira a tu héroe antes de intentarlo de nuevo.'
   error_chain_refused: 'Las reglas del juego rechazaron la acción y no se gastó nada. Mira a tu héroe y vuelve a intentarlo.'
   error_chain_failed: 'La acción se ejecutó, pero las reglas del juego la detuvieron. Solo se gastó la comisión de red.'
   error_executed_without_receipt: 'La acción se envió, pero su resultado no volvió. Mira a tu héroe antes de intentarlo de nuevo.'

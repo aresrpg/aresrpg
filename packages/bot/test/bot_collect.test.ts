@@ -61,6 +61,7 @@ describe('market collection', () => {
         shared[shared.length] = (await f.lane()).direct
       },
       snapshot: () => seen.snapshot,
+      retry_window: () => Math.floor(f.clock.now / f.options.config.refusal_retry_ms),
       report_failure: f.options.report_failure,
     })
     const commands = async (kind = 'market_collect') => {
@@ -108,7 +109,7 @@ describe('market collection', () => {
     const signing = await f.command_of(hero.id)
     await f.collect(held())
     const collection = await f.direct()
-    expect(await f.lane()).toMatchObject({ active_command: signing.id, direct: collection.id, decision_revision: 0 })
+    expect(await f.lane()).toMatchObject({ active_command: signing.id, direct: collection.id })
     // The hero's transaction is in flight: the collection takes nothing and replaces nothing.
     expect(await f.pass()).toBeNull()
     expect((await f.store.read<Command>(`command:${signing.id}`))?.status).toBe('accepted')
@@ -120,19 +121,17 @@ describe('market collection', () => {
     await f.runtime.stop()
   })
 
-  test('an uncertain or failed collection is never sent again for the same observed state', async () => {
-    for (const status of ['uncertain', 'failed'] as const) {
-      const f = await collecting()
-      await f.collect(held())
-      const collection = await f.direct()
-      expect(await f.pass()).toMatchObject({ id: collection.id })
-      await f.finish(collection, status)
-      for (const packet of [held(), null, held()]) await f.collect(packet)
-      for (const _ of [1, 2]) expect(await f.pass()).toBeNull()
-      expect(await f.commands()).toHaveLength(1)
-      expect((await f.direct()).status).toBe(status)
-      await f.runtime.stop()
-    }
+  test('a failed collection is never sent again for the same observed state', async () => {
+    const f = await collecting()
+    await f.collect(held())
+    const collection = await f.direct()
+    expect(await f.pass()).toMatchObject({ id: collection.id })
+    await f.finish(collection, 'failed')
+    for (const packet of [held(), null, held()]) await f.collect(packet)
+    for (const _ of [1, 2]) expect(await f.pass()).toBeNull()
+    expect(await f.commands()).toHaveLength(1)
+    expect((await f.direct()).status).toBe('failed')
+    await f.runtime.stop()
   })
 
   test('a pause, a wallet without a play grant and a stale wallet collect nothing until that changes', async () => {
@@ -238,7 +237,7 @@ describe('market collection', () => {
     expect(await paused.commands('fight_forfeit')).toHaveLength(1)
   })
 
-  test('an ended fight no run plays is settled once by the wallet; a hero a run holds is left to its run', async () => {
+  test('an ended fight no run plays is settled by the wallet, again after a failure; a hero a run holds is left to its run', async () => {
     const ended = started_fight()
     ended.contract.ended = true
     const { snapshot } = fight_context(ended, [fighter()], 1)
@@ -261,6 +260,19 @@ describe('market collection', () => {
     const sent = await held_by_run.commands('fight_settle')
     expect(sent.map((command) => command!.payload)).toEqual([due!.payload])
     expect(await held_by_run.commands('fight_forfeit')).toEqual([])
+    // A settlement that failed did not free the hero: after the retry delay the wallet sends it again.
+    await held_by_run.finish(sent[0]!, 'failed')
+    await held_by_run.collect(null)
+    expect(await held_by_run.commands('fight_settle')).toHaveLength(1)
+    held_by_run.clock.now += held_by_run.options.config.refusal_retry_ms
+    await put(held_by_run.store, held_by_run.key, {
+      ...(await held_by_run.lane()),
+      lease_until: held_by_run.clock.now + 10000,
+      observed_at: held_by_run.clock.now,
+    })
+    await held_by_run.collect(null)
+    const again = await held_by_run.direct()
+    expect([again.kind, again.status, again.id === sent[0]!.id]).toEqual(['fight_settle', 'accepted', false])
   })
 
   test('proceeds under 0.1 SUI are left in the kiosk; the push that reaches it is collected', () => {

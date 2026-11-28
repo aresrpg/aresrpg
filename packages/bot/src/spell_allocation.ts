@@ -16,7 +16,7 @@ const parse = (value: unknown) => {
 }
 export const RAISE_SPELL_ACTION = gameplay_action({
   description:
-    'Spend spell points to raise one learned spell by one rank on an owned kiosk-held character. Rank n to n+1 costs n spell points; the authored rank count is the cap. Discover exact spell names, unlock levels, learned ranks, point balances and upgrade quotes with bot_observe spells. Requires current class/unlock eligibility, sufficient points and no active fight. Uses the ordinary SDK transaction lane; inspect bot_status and observe the upgraded rank before continuing. Never retry an executed or uncertain transaction.',
+    'Spend spell points to raise one learned spell by one rank on an owned kiosk-held character. Rank n to n+1 costs n spell points; the authored rank count is the cap. Discover exact spell names, unlock levels, learned ranks, point balances and upgrade quotes with bot_observe spells. Requires current class/unlock eligibility, sufficient points and no active fight. Uses the ordinary SDK transaction lane; inspect bot_status and observe the upgraded rank before continuing.',
   input_schema: schema,
   parse,
   validate: (context: GameplayContext) => {

@@ -416,7 +416,7 @@ describe('target constraints', () => {
       behavior_binding: { node: next.node!, revision: 1 },
     }
     const refreshed = await store.transaction(['command:draft', 'behavior:patrol', 'lane'], (tx) =>
-      retain_behavior_draft(tx, next.record, current, { observation_revision: 2 } as Lane, context)
+      retain_behavior_draft(tx, next.record, current, {} as Lane, context)
     )
     expect(refreshed).toMatchObject({ payload: { target_options: { area, min_size: 1, max_size: 1 } } })
   })
@@ -490,8 +490,6 @@ describe('sleep', () => {
           idempotency_key: 'after-sleep',
           kind: 'raise_stats',
           payload: { character_id: `0x${'2'.repeat(64)}`, spending: { vitality: 1 } },
-          decision_revision: lane.decision_revision,
-          observation_revision: lane.observation_revision,
         }
       )
       await f.runtime.tick()
