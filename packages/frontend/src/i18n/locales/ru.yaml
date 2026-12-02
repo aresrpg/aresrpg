@@ -822,6 +822,9 @@ admin_page:
   revenue_over_time_body: Вся выручка протокола по источникам
   item_royalties: Роялти предметов
   character_royalties: Роялти персонажей
+  community_vested: 'Разблокированные KARES сообщества'
+  claim_community: 'Получить KARES'
+  community_claimed: 'KARES сообщества получены'
   character_creation_revenue: Создание персонажей
   kolizeum_revenue: Комиссии Колизея
   tournament_revenue: Учтённые комиссии турниров
@@ -1429,6 +1432,7 @@ encyclopedia_page:
   consumable_reset_spells: Сбросить очки заклинаний
   consumable_recall: Возвращает к порталу мира
   consumable_city: Переносит в город {{city}}
+  key_opens: 'Открывает {{dungeon}} у портала в городе {{city}}. Тратится при входе.'
   consumable_loot_box: Открывает случайную награду
   consumable_reward_heading: НАГРАДА
   consumable_rewards: ВОЗМОЖНЫЕ НАГРАДЫ
@@ -2191,6 +2195,39 @@ item_categories:
   weapon: Оружие
   tool: Инструмент
   relic_slot: Реликвия {{number}}
+packs_page:
+  title: 'Наборы карт'
+  line: 'Купите набор — он откроется сразу. Оставьте карту, выставьте её или продайте обратно.'
+  closed: 'Наборы карт ещё не открыты.'
+  loading: 'Загрузка'
+  pot: 'Банк дома'
+  kares: '{amount} KARES'
+  pick_tier: 'Набор'
+  not_sold: 'Не продаётся'
+  tier_not_sold: 'Этот набор пока не продаётся.'
+  open_count: 'Открыть {count}'
+  balance: 'У вас {amount} KARES.'
+  low_balance: 'У вас {amount} KARES. Этого не хватает на этот набор.'
+  sign_in: 'Войдите, чтобы открывать наборы.'
+  holds: 'Что в наборе'
+  sells_for: 'Выкуп за {amount} KARES'
+  grade_common: 'Обычная'
+  grade_rare: 'Редкая'
+  grade_epic: 'Эпическая'
+  grade_legendary: 'Легендарная'
+  grade_secret: 'Секретная'
+  pulls: 'Последние открытия'
+  pulls_empty: 'Пока не открыт ни один набор.'
+  my_cards: 'Мои карты'
+  my_cards_empty: 'У вас пока нет карт.'
+  sell_back: 'Продать обратно · {amount} KARES'
+  confirm_sell: 'Подтвердить · {amount} KARES'
+  out_of_funds: 'Средства временно закончились, попробуйте позже'
+  list: 'Выставить на рынке'
+  sold: 'Карта продана обратно'
+  spell_caption: 'Заклинание Yajin · уровень {level}'
+  market_band_line: 'Откройте набор, оставьте карту или продайте её обратно.'
+  market_band_cta: 'Открыть наборы'
 kares_page:
   ledger_intro: 'Токен наград, стейкинга и ящиков AresRPG. Выпущен один раз: каждое сжигание уменьшает предложение.'
   buy_aftermath: 'Купить на Aftermath'
@@ -2318,15 +2355,12 @@ leaderboard_page:
   unclaimed: Не получено
   reset_in: Сброс {{time}}
   xp: Боевой опыт
-  kills: Убийства монстров
-  dungeons: Подземелья
   jobs: Опыт профессий
   marketplace: Рынок
-  kolizeum: Колизей
-  zones: Открытия
-  feeding: Кормление питомцев
-  gathering: Сбор
   category: Категория
+  period: 'Период'
+  period_month: 'Этот месяц'
+  period_all: 'За всё время'
   user: Игрок
   score: Очки
   you: Вы
@@ -2336,14 +2370,8 @@ leaderboard_page:
   retry: Повторить
   suins_hint: 'Проверенные имена SuiNS по умолчанию отображаются как псевдонимы. Без проверенного имени показывается адрес кошелька.'
   xp_description: Опыт побед всех ваших персонажей. Передача персонажа не передаёт заработанные очки.
-  kills_description: Монстры, побеждённые в выигранных боях; учитываются один раз за бой для каждого победившего адреса.
-  dungeons_description: Успешные финальные комнаты, учитываемые один раз за бой для каждого завершившего адреса.
   jobs_description: Опыт сбора и ремесла всех ваших персонажей. Рунная ковка не даёт опыта.
   marketplace_description: Общая стоимость покупок и продаж на рынке в SUI, включая персонажей.
-  kolizeum_description: SUI, выплаченные за победы в Колизее, включая возвращённые ставки.
-  zones_description: Первые открытия общих зон. Обновления зон не учитываются.
-  feeding_description: Успешные кормления питомцев. Количество еды не умножает очки.
-  gathering_description: Количество добытых ресурсов, включая редкие бонусы сбора.
   job_FARMER: Фермер
   job_HERBALIST: Травник
   job_MINER: Шахтёр
@@ -3266,6 +3294,7 @@ agent_page:
   command_craft: 'Создать предмет'
   command_equip: 'Сменить снаряжение'
   command_loot: 'Открыть добычу'
+  command_card_sell: 'Продать карту обратно'
   command_consumable: 'Использовать расходник'
   command_points: 'Распределить очки'
   command_create: 'Создать героя'
@@ -3281,6 +3310,19 @@ agent_page:
   run_notice_requirement: 'Этому герою не хватает инструмента, уровня или материалов для этого занятия. Дайте ему нужное или выберите другое занятие.'
   run_notice_plan: 'Вашему боту нужен новый план для этого занятия. Остановите и запустите его снова или попросите ваш ИИ-клиент изменить план.'
   run_notice_place: 'Оттуда, где он стоит, пешком в это место не дойти. Остановите его и выберите другое место.'
+  run_wait_health: 'Восстанавливает здоровье перед следующим боем.'
+  run_wait_fight: 'Ждёт, пока союзник закончит бой.'
+  totals_since: 'С начала этого плана'
+  totals_experience: 'Опыт'
+  totals_items: 'Получено предметов'
+  totals_fights: 'Выиграно боёв'
+  totals_fees: 'Сетевые комиссии'
+  totals_lost: 'Проиграно'
+  totals_none: 'Пока ничего'
+  map_zoom_in: 'Приблизить'
+  map_zoom_out: 'Отдалить'
+  map_fights: 'Боёв здесь: {fights}'
+  totals_players: 'Игроки'
   run_ended_objective_reached: 'Заданная вами цель достигнута.'
   run_ended_fee_cap_reached: 'Достигнут заданный вами лимит комиссий.'
   run_ended_run_cap_reached: 'Запрошенные забеги завершены.'
@@ -3378,7 +3420,7 @@ site:
   market: 'Рынок'
   play: 'Играть'
   agent: 'ИИ'
-  staking: 'Стейкинг'
+  staking: 'Заработок'
   leaderboards: 'Рейтинги'
   portfolio: 'Портфель'
   footer_learn: 'Узнать'

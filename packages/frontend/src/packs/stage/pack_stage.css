@@ -1,0 +1,472 @@
+/* SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available */
+/* © 2026 Sceat — All rights reserved. See LICENSE. */
+/* The card pack stage: pose-based cutout cinema, one flat style end to end. Fills its parent box. */
+
+.pack-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  background: linear-gradient(180deg, #0b0d13 0%, #10131b 62%, #0a0b10 100%);
+  --gc: #a8a59d;
+  --ps-title: var(--aui-font-title);
+  --ps-mono: var(--aui-font-mono);
+  --ps-soft: #cbc8bf;
+}
+.pack-stage * {
+  box-sizing: border-box;
+  margin: 0;
+}
+.ps-far,
+.ps-mid,
+.ps-world,
+.ps-near {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1200px;
+  height: 640px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.ps-near {
+  pointer-events: none;
+  z-index: 2;
+}
+.ps-backdrop {
+  position: absolute;
+  left: -190px;
+  top: -196px;
+  width: 1580px;
+  max-width: none;
+  filter: brightness(0.82);
+}
+.ps-moonglow {
+  position: absolute;
+  left: 478px;
+  top: -250px;
+  width: 500px;
+  height: 500px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #d6d3cb2e, transparent 70%);
+  animation: ps-lampk 3.2s steps(4) infinite alternate;
+}
+.ps-prop {
+  position: absolute;
+  max-width: none;
+}
+.ps-lantern {
+  left: -70px;
+  top: 236px;
+  height: 330px;
+  filter: brightness(0.62);
+}
+.ps-banner {
+  left: 1090px;
+  top: 176px;
+  height: 392px;
+  filter: brightness(0.6);
+  transform-origin: 50% 0;
+  animation: ps-bannerk 2.4s steps(5) infinite alternate;
+}
+.ps-lampglow {
+  position: absolute;
+  left: -130px;
+  top: 258px;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #ffd24a42, transparent 70%);
+  animation: ps-lampk 1.3s steps(3) infinite alternate;
+}
+@keyframes ps-lampk {
+  from {
+    opacity: 0.55;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1.05;
+  }
+}
+@keyframes ps-bannerk {
+  from {
+    rotate: -1.6deg;
+  }
+  to {
+    rotate: 1.8deg;
+  }
+}
+.ps-crates {
+  left: -150px;
+  top: 440px;
+  height: 300px;
+  filter: brightness(0.2);
+}
+.ps-near-lantern {
+  left: 1130px;
+  top: 250px;
+  height: 520px;
+  filter: brightness(0.16);
+}
+.ps-vig {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(120% 90% at 50% 46%, transparent 52%, #000000b8 100%);
+}
+.ps-dim {
+  position: absolute;
+  left: -3000px;
+  top: -2000px;
+  width: 7200px;
+  height: 4640px;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(closest-side at 50% 52%, #170a2c, #050308 30%);
+}
+.ps-lpool {
+  position: absolute;
+  left: 230px;
+  top: 494px;
+  width: 480px;
+  height: 86px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  --pc: var(--gc);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--pc) 78%, #fff) 0 22%,
+    color-mix(in srgb, var(--pc) 55%, transparent) 23% 54%,
+    color-mix(in srgb, var(--pc) 22%, transparent) 55% 99%,
+    transparent
+  );
+}
+.ps-rays {
+  position: absolute;
+  left: -230px;
+  top: -520px;
+  width: 1400px;
+  height: 1400px;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -4deg,
+    color-mix(in srgb, var(--gc) 62%, #fff) 0 3deg,
+    transparent 3deg 11deg,
+    color-mix(in srgb, var(--gc) 40%, transparent) 11deg 12.5deg,
+    transparent 12.5deg 24deg
+  );
+  -webkit-mask: radial-gradient(closest-side, #000 6%, #000c 30%, transparent 74%);
+  mask: radial-gradient(closest-side, #000 6%, #000c 30%, transparent 74%);
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 62% 50%, 50% 51%, 38% 50%, 0 50%);
+  animation: ps-raysk 1.6s steps(8) infinite alternate;
+}
+@keyframes ps-raysk {
+  from {
+    rotate: -5deg;
+  }
+  to {
+    rotate: 5deg;
+  }
+}
+.ps-motes {
+  position: absolute;
+  left: 60px;
+  top: 40px;
+  width: 820px;
+  height: 500px;
+  pointer-events: none;
+  opacity: 0.16;
+  overflow: hidden;
+  -webkit-mask: radial-gradient(closest-side, #000 40%, transparent);
+  mask: radial-gradient(closest-side, #000 40%, transparent);
+}
+.ps-motes::before {
+  content: '';
+  position: absolute;
+  inset: -200px 0;
+  background-repeat: repeat;
+  background-size: 190px 200px;
+  animation: ps-motesk 5s steps(40) infinite;
+  background-image:
+    radial-gradient(3.5px 3.5px at 18% 22%, var(--gc) 98%, transparent),
+    radial-gradient(2.5px 2.5px at 62% 48%, color-mix(in srgb, var(--gc) 70%, #fff) 98%, transparent),
+    radial-gradient(4px 4px at 84% 80%, var(--gc) 98%, transparent),
+    radial-gradient(2px 2px at 38% 90%, #fff 98%, transparent);
+}
+@keyframes ps-motesk {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-200px);
+  }
+}
+.ps-yajin.ps-rim {
+  filter: drop-shadow(-5px -2px 0 color-mix(in srgb, var(--gc) 85%, #fff));
+}
+.ps-yajin.ps-rimv {
+  filter: drop-shadow(-4px -1px 0 #a56bff);
+}
+.ps-spr.ps-clone {
+  filter: grayscale(1) brightness(0.42) sepia(1) saturate(7) hue-rotate(214deg) drop-shadow(-3px 0 0 #a56bff)
+    drop-shadow(3px -2px 0 #a56bff);
+}
+.ps-tfx {
+  position: absolute;
+  pointer-events: none;
+  translate: -50% -50%;
+  max-width: none;
+}
+.ps-puff {
+  animation: ps-puffk 0.42s steps(6) forwards;
+}
+@keyframes ps-puffk {
+  0% {
+    transform: rotate(var(--r)) scale(0.35);
+    opacity: 1;
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(calc(var(--r) + 24deg)) scale(1.25);
+    opacity: 0;
+  }
+}
+.ps-arc {
+  animation: ps-arck 0.3s steps(5) forwards;
+}
+@keyframes ps-arck {
+  0% {
+    transform: rotate(var(--r)) scale(calc(var(--f) * 0.3), 0.3);
+    opacity: 1;
+  }
+  35% {
+    transform: rotate(var(--r)) scale(var(--f), 1);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--r)) scale(calc(var(--f) * 1.14), 1.14);
+    opacity: 0;
+  }
+}
+.ps-scar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 340px;
+  height: 10px;
+  margin: -5px 0 0 -170px;
+  opacity: 0.6;
+  pointer-events: none;
+  background: linear-gradient(180deg, #0c0c0c 0 20%, #a56bff 20% 40%, #fff 40% 60%, #a56bff 60% 80%, #0c0c0c 80%);
+  clip-path: polygon(0 50%, 14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%);
+}
+.ps-scar.ps-hot {
+  opacity: 1;
+  height: 16px;
+  margin-top: -8px;
+  animation: ps-scark 0.09s steps(2) infinite;
+}
+@keyframes ps-scark {
+  50% {
+    filter: brightness(2.2);
+  }
+}
+.ps-scar.ps-out {
+  opacity: 0;
+}
+.ps-fxs.ps-violet {
+  filter: sepia(1) saturate(5) hue-rotate(215deg) brightness(0.95);
+}
+.pack-stage.ps-impact .ps-far,
+.pack-stage.ps-impact .ps-mid,
+.pack-stage.ps-impact .ps-world {
+  filter: invert(1) grayscale(1) contrast(2.6);
+}
+.ps-cone {
+  position: absolute;
+  top: -40px;
+  width: 520px;
+  height: 640px;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--gc) 46%, transparent),
+    color-mix(in srgb, var(--gc) 8%, transparent)
+  );
+}
+.ps-cone.ps-c1 {
+  left: 150px;
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+}
+.ps-cone.ps-c2 {
+  left: 560px;
+  clip-path: polygon(40% 0, 60% 0, 92% 100%, -8% 100%);
+}
+.ps-sunburst {
+  position: absolute;
+  left: -200px;
+  top: -430px;
+  width: 1400px;
+  height: 1400px;
+  opacity: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--gc) 34%, transparent) 0 7deg, transparent 7deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, #000 20%, transparent 78%);
+  mask: radial-gradient(closest-side, #000 20%, transparent 78%);
+  animation: ps-burstspin 9s steps(54) infinite;
+}
+@keyframes ps-burstspin {
+  to {
+    rotate: 360deg;
+  }
+}
+.ps-floor {
+  position: absolute;
+  left: -600px;
+  right: -600px;
+  top: 522px;
+  height: 300px;
+  border-top: 4px solid #0c0c0c;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 236px, #0c0c0c 236px 240px),
+    linear-gradient(
+      180deg,
+      #3a3a40 0 3px,
+      transparent 3px 40px,
+      #0c0c0c 40px 44px,
+      #34343a 44px 46px,
+      transparent 46px 110px,
+      #0c0c0c 110px 115px,
+      transparent 115px
+    ),
+    linear-gradient(180deg, #2a2a2f, #1b1b1f 45%, #121214);
+}
+.ps-packglow {
+  position: absolute;
+  left: 170px;
+  top: 60px;
+  width: 600px;
+  height: 520px;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gc) 70%, transparent), transparent 72%);
+}
+.ps-spr {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  will-change: transform;
+}
+.ps-blob {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200px;
+  height: 26px;
+  border-radius: 50%;
+  background: #000;
+  opacity: 0.5;
+  transform-origin: 50% 50%;
+}
+.ps-fxs {
+  position: absolute;
+  background-image: url('../../assets/packs/fx/burst_strip.webp');
+  background-size: 800% 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.ps-shard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  pointer-events: none;
+  animation: ps-shardfly 0.95s steps(11) forwards;
+}
+@keyframes ps-shardfly {
+  0% {
+    transform: translate(var(--x0), var(--y0)) rotate(0);
+  }
+  45% {
+    transform: translate(calc(var(--x0) + var(--dx) * 0.55), calc(var(--y0) - var(--up))) rotate(calc(var(--r) * 0.5));
+  }
+  100% {
+    transform: translate(calc(var(--x0) + var(--dx)), calc(var(--y0) + 420px)) rotate(var(--r));
+    opacity: 0;
+  }
+}
+.ps-cardwrap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 250px;
+  height: 349px;
+  transform-origin: 50% 50%;
+  visibility: hidden;
+}
+.ps-sil {
+  position: absolute;
+  inset: -6px;
+  z-index: 3;
+  border-radius: 20px;
+  background: radial-gradient(closest-side, #fff 62%, #fffbe6 88%, #fff6c8);
+  box-shadow:
+    0 0 22px 12px #fff,
+    0 0 70px 34px color-mix(in srgb, var(--gc) 70%, #fff),
+    0 0 150px 70px color-mix(in srgb, var(--gc) 55%, transparent);
+}
+.ps-sil::before,
+.ps-sil::after {
+  content: '';
+  position: absolute;
+  inset: -95%;
+  pointer-events: none;
+  -webkit-mask: radial-gradient(closest-side, #000 24%, transparent 78%);
+  mask: radial-gradient(closest-side, #000 24%, transparent 78%);
+}
+.ps-sil::before {
+  background: repeating-conic-gradient(from 0deg, #fff 0 3deg, transparent 3deg 17deg);
+  animation: ps-silspin 1.4s steps(12) infinite;
+}
+.ps-sil::after {
+  background: repeating-conic-gradient(
+    from 8deg,
+    color-mix(in srgb, var(--gc) 60%, #fff) 0 2deg,
+    transparent 2deg 23deg
+  );
+  opacity: 0.8;
+  animation: ps-silspin 2.1s steps(12) infinite reverse;
+}
+@keyframes ps-silspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ps-cardhost {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-sunburst,
+  .ps-rays,
+  .ps-motes::before,
+  .ps-banner,
+  .ps-lampglow,
+  .ps-moonglow {
+    animation: none !important;
+    transition: none !important;
+  }
+}

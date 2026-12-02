@@ -8,6 +8,7 @@ import type { AppCopy } from '../i18n/copy.ts'
 import { ObjectExplorerLink } from '../components/ObjectExplorerLink.tsx'
 import { ItemDetailView } from '../components/ItemDetailView.tsx'
 import { OwnedItemDetail } from '../components/OwnedItemDetail.tsx'
+import { key_effect_text } from '../encyclopedia/key_effect.ts'
 import { SendModalShell } from '../components/SendModalShell.tsx'
 import { inventory_groups } from '../inventory_stacks.ts'
 import { AgentKioskFilters } from '../agents/AgentKioskFilters.tsx'
@@ -110,7 +111,7 @@ export const InventoryTransferGrid = ({
           close_label={copy.wallet_close}
           locked={false}
         >
-          <OwnedItemDetail Sheet={ItemDetailView} item={inspected} copy={copy} />
+          <OwnedItemDetail Sheet={ItemDetailView} item={inspected} copy={copy} item_effect={key_effect_text} />
         </SendModalShell>
       )}
     </>

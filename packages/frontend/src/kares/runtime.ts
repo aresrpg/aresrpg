@@ -36,6 +36,12 @@ const execute_action = (session: FinanceSession, action: FinanceAction) => {
   switch (action.kind) {
     case 'claim_rewards':
       return kares.claim_rewards(action.ids)
+    case 'claim_community':
+      return kares.claim_community()
+    case 'packs':
+      return session.packs.admin(action.intent)
+    case 'card_sell':
+      return session.packs.sell_card({ item_id: action.item_id, custody: { kiosk: action.kiosk } })
   }
 }
 

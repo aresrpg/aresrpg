@@ -88,9 +88,9 @@ Any owned qualifying winner may complete it. Include the eligible Mastery identi
 
 ## Leaderboards
 
-Rankings are address-wide and reset at the UTC calendar-month boundary. Metrics are `xp`, `kills`, `dungeons`, `jobs`, `marketplace`, `kolizeum`, `zones`, `feeding`, and `gathering`. These rankings are an AresRPG indexer projection, not a ready-made on-chain leaderboard object. Choose the [game-server protocol](https://aresrpg.world/agents/indexing.txt) to observe a metric and your rank, using its returned reset time and timestamp. A chain-native client would need its own historical checkpoint/event aggregation; current holdings alone cannot reconstruct the score.
+Rankings are address-wide. Metrics are `xp`, `jobs`, and `marketplace`. Each has two periods: `month`, which resets at the UTC calendar-month boundary, and `all`, which never resets. These rankings are an AresRPG indexer projection, not a ready-made on-chain leaderboard object. Choose the [game-server protocol](https://aresrpg.world/agents/indexing.txt) to observe a metric, a period and your rank, using its returned timestamp. The returned reset time applies to the `month` period only. A chain-native client would need its own historical checkpoint/event aggregation; current holdings alone cannot reconstruct the score.
 
-Earned XP stays with the earning address across character sales. Public market volumes count; private trades do not. First zone discovery counts differently from repeatedly refreshing the same zone. Feeding and gathering measure actual actions/resources; holdings alone do not earn those scores. Verify the current metric owner before optimizing it.
+Earned XP stays with the earning address across character sales. Public market volumes count; private trades do not. Verify the current metric owner before optimizing it.
 
 Set a reachable target and estimate the gap from measured score gain per activity. Recheck the competition periodically rather than polling constantly. Suggest a change if the remaining month, budget, or team makes the target unrealistic. Kolizeum and wagered competition require a separate risk agreement; ranking ambition never overrides spending limits.
 

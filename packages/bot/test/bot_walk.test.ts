@@ -8,7 +8,7 @@ import { world_center } from '@aresrpg/immutable'
 
 import { create_locomotion } from '../src/locomotion.ts'
 import { type Lane, type Command, create_control_service, lane_key_for } from '../src/control.ts'
-import { area_contains, parse_world_area } from '../src/target_constraints.ts'
+import { area_contains, parse_world_area, WORLD_AREA_SCHEMA } from '../src/target_constraints.ts'
 import { select_discovery, type DiscoverAction } from '../src/behavior_world.ts'
 import { create_actor_runtime } from '../src/actor_runtime.ts'
 import { fake_client, pins } from '../../sdk/test/helpers/transport.ts'
@@ -144,6 +144,9 @@ describe('behavior world', () => {
     const nowhere = { world: WORLD, city: 'thebes', min_distance: 10_000, max_distance: 50_000 }
     expect(() => parse_world_area(nowhere)).toThrow('area_has_no_zone')
     expect(parse_world_area({ world: WORLD, city: 'thebes' })).toEqual({ world: WORLD, city: 'thebes' })
+    // An agent sent the name the game displays (reported 2026-11-29). The schema lists the identifiers.
+    expect(() => parse_world_area({ world: WORLD, city: 'City of the Ruins' })).toThrow()
+    expect(JSON.stringify(WORLD_AREA_SCHEMA)).toContain('"const":"the_ruins"')
     expect(parse_world_area({ world: WORLD, min_distance: 38_000 })).toEqual({ world: WORLD, min_distance: 38_000 })
   })
 })

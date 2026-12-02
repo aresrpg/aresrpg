@@ -48,6 +48,7 @@ const DYNAMIC: readonly (readonly [RegExp, string])[] = [
   [/^ui\.agent_asset_(available|listed|equipped|reserved|sui|kares)$/, 'an item status or a token name'],
   [/^ui\.agent_guide_[a-z]+_(open|fill)$/, '`ProviderHandoff` builds them from the provider name'],
   [/^airdrop_page\.delivery\./, '`AirdropPage` reads a campaign row’s delivery kind'],
+  [/^packs_page\.grade_[a-z]+$/, 'a card pack names a card’s grade by its rank'],
 ]
 
 const files = (dir: string): readonly string[] =>

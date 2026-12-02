@@ -9,7 +9,13 @@ import { toast } from '../toast.ts'
 import { failed_transaction, type FinanceSession } from './model.ts'
 import { create_finance_runtime, type FinanceOptions } from './runtime.ts'
 
-export const useFinance = (options: FinanceOptions, session?: FinanceSession | null, confirmation?: string) => {
+/** `refusals` names the failures a surface expects, by the SDK's code: each is said in the player's words. */
+export const useFinance = (
+  options: FinanceOptions,
+  session?: FinanceSession | null,
+  confirmation?: string,
+  refusals?: Readonly<Record<string, string>>
+) => {
   const runtime = useMemo(
     () =>
       create_finance_runtime(
@@ -28,9 +34,9 @@ export const useFinance = (options: FinanceOptions, session?: FinanceSession | n
       runtime.store.subscribe((state, previous) => {
         if (confirmation && state.digest && state.digest !== previous.digest) toast.add(confirmation, 'success')
         const failure = failed_transaction(state, previous)
-        if (failure) toast.add(failure, 'error')
+        if (failure) toast.add(refusals?.[failure] ?? failure, 'error')
       }),
-    [runtime, confirmation]
+    [runtime, confirmation, refusals]
   )
   const state = useStore(runtime.store)
   useEffect(() => runtime.start(), [runtime])

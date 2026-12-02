@@ -232,7 +232,8 @@ The same sequential pass owns three other projections, each replay-safe through 
 
 - Numeric analytics: transactions, signed net gas and five revenue channels per time bucket. Fine buckets keep two and
   eight days; daily, weekly and monthly buckets keep 400 days (`packages/indexer/src/analytics.rs`).
-- Leaderboards: the current UTC calendar month only. Earned XP stays with the earning address.
+- Leaderboards: combat XP, job XP and marketplace volume, each over the current UTC calendar month and over all
+  time (`packages/immutable/src/leaderboards.ts`). Earned XP stays with the earning address.
 - Market history: daily volume buckets for 32 days (`market_volume.rs`) and daily per-item price records with OHLC for
   365 days (`market_prices.rs`).
 
@@ -312,7 +313,7 @@ changed. A quote carries the cheapest public price of each paid lot, the listed 
 average price against the day before. Selecting a type reads 20 groups with three cheapest public offers each
 (`packages/protocol/src/marketplace.ts`); a signed viewer's own offers are excluded before ranking.
 
-The leaderboard samples one window per metric and one row per metric and address at most every five seconds, and
+The leaderboard samples one window per board and one row per board and address at most every five seconds, and
 pushes the top 100 (`packages/protocol/src/leaderboards.ts`) plus the viewer's own rank. Optional SuiNS names come from
 one 2,000-entry LRU per process, with a 250 ms presentation deadline (`packages/server/src/suins.ts`). A failed lookup
 leaves the address and never changes a score.
@@ -372,6 +373,10 @@ time. Failure handling:
 - A transaction sent with no receipt is sent once more as the same signed bytes. Without a receipt again, its command
   fails as `executed_without_receipt` and the wallet reads the game again. No command state needs an outside exit.
 - A completed action waits for its effect in the game state, for at most `BOT_REFUSAL_RETRY_MS`.
+
+What a run did is its stored tally (`packages/bot/src/behavior_tally.ts`): fees, dungeon runs, items gained,
+fights won and lost, fights in the 64 most recent zones, and the hero's experience as first seen. It holds totals only and is sent in
+the bot's one status; the owner's page derives the experience gain from the hero's row.
 
 Team play emerges from per-hero trees; there is no team controller. The dungeon key rule (`raid_entrants`) lives in
 `packages/bot/src/behavior_team.ts`; area rules (`area_contains`) live in `packages/bot/src/target_constraints.ts`.
@@ -511,9 +516,25 @@ winning seats. Staking keeps principal separate from KARES and SUI rewards; its 
 Marketplace royalty claims fund staking with 20% of the withdrawn SUI. The permanent freeze destroys all six active
 UpgradeCaps with the content freeze in one cold-wallet transaction.
 
-`/staking` is the token's one page, with four sections behind its hash (`#staking`, `#tokenomics`, `#mastery`,
-`#airdrop`). Its finance reads are the SDK's wallet-finance exception. The game's token features stay off until the
+`/staking` is the token's one page, named Earn in the bar, with five sections behind its hash (`#staking`,
+`#tokenomics`, `#mastery`, `#airdrop`, `#packs`). Its finance reads are the SDK's wallet-finance exception. The game's token features stay off until the
 launch pins `kares_coin_type` and `kares_currency`.
+
+### Card packs
+
+A player buys card packs with the currency and each pack opens at once. `api::buy_packs` pays the rewards
+package's `packs::House` (treasury share, burn share, the rest to the pot) and rolls the tier's loot table into
+soulbound box claims in the same terminal-random call; the ordinary claim door mints the cards. `api::sell_card`
+burns one card and the house pays that card's price. Buying is never limited. A sell-back aborts while the pot holds
+less than the price, and the treasury deposits and withdraws at will. A tier is a loot-box template that is never
+minted; card templates have no other source, which the seed validator enforces. Each tier owns five relic cards, one
+per grade; only the first tier's cards carry stats, so the one-relic-per-template rule keeps a grade from adding up.
+The indexer retains the newest openings of each loot box template beside the sales history, and the market stream's
+`openings` observation pushes them: the section's recent pulls.
+
+The Earn page's card packs section (`src/packs`) reads the house from the finance snapshot, buys through the box
+reveal with the pack stage as its act, sells a card back through the finance runtime and lists one through the
+market's sale dialog. Hosted actors use `bot_buy_card_packs` and `bot_sell_card` over the same SDK actions.
 
 ### Wallet card and portfolio
 

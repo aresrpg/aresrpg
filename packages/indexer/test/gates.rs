@@ -415,21 +415,13 @@ fn typescript_vocabularies_match_the_indexer() {
     let protocol = include_str!("../../protocol/src/leaderboards.ts");
     let vocabulary = include_str!("../../immutable/src/leaderboards.ts");
     assert!(
-        protocol.contains("export { LEADERBOARD_METRICS } from '@aresrpg/immutable/leaderboards'")
+        protocol.contains("export { LEADERBOARD_METRICS, LEADERBOARD_PERIODS } from '@aresrpg/immutable/leaderboards'")
     );
-    for metric in [
-        Metric::Xp,
-        Metric::Kills,
-        Metric::Dungeons,
-        Metric::Jobs,
-        Metric::Marketplace,
-        Metric::Kolizeum,
-        Metric::Zones,
-        Metric::Feeding,
-        Metric::Gathering,
-    ] {
+    for metric in [Metric::Xp, Metric::Jobs, Metric::Marketplace] {
         assert!(vocabulary.contains(&format!("'{}'", metric.key())));
     }
+    use crate::leaderboard_store::{ALL, MONTH};
+    assert!(vocabulary.contains(&format!("LEADERBOARD_PERIODS = ['{MONTH}', '{ALL}']")));
     let prices = include_str!("../../protocol/src/market_prices.ts");
     assert!(prices.contains(&format!(
         "MARKET_PRICE_RETENTION_DAYS = {}",

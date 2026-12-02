@@ -186,7 +186,8 @@ export const wire = (options: WireOptions = {}) => {
     unsubscribe: async () => {},
     publish: async (channel: string, payload: unknown) => {
       published.add({ channel, payload })
-      emitter.emit(channel, payload)
+      // As Redis answers a publication: how many listened.
+      return Number(emitter.emit(channel, payload))
     },
     close: () => {},
   }
@@ -197,6 +198,7 @@ export const wire = (options: WireOptions = {}) => {
       indexed_checkpoint: async () => 1,
       indexed_state: async () => ({ sequence_number: 1, epoch: '9' }),
       sales_history: async () => [] as string[],
+      box_openings: async () => [],
       leaderboard: async (observation: LeaderboardObservation) => ({
         observation,
         reset_at_ms: 2,
@@ -205,7 +207,7 @@ export const wire = (options: WireOptions = {}) => {
         entries: [],
         self: null,
       }),
-      leaderboard_rank: async (_metric: string, address: string) => {
+      leaderboard_rank: async (_board: unknown, address: string) => {
         leaderboard_readers.add(address)
         return null
       },

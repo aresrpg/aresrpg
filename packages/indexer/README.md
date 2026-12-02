@@ -6,7 +6,7 @@ Sui checkpoints through one sequential Rust pipeline and produces five rebuildab
 1. The graph: current live state and relationships.
 2. Per-address sales ZSETs: bounded player marketplace history.
 3. Analytics: exact activity membership and decimal money buckets.
-4. Monthly address leaderboards.
+4. Address leaderboards, monthly and all-time.
 5. `evt:*` pub/sub: post-projection change notifications.
 
 One server stack consumes its own indexer. Any number of indexers may run independently around the
@@ -46,9 +46,9 @@ This leaderboard release requires a full game-package republish: sale-proof sign
 the source kiosk and emit `listing_rule::SellerProved`, and the unused public math XP helper was
 removed. A compatible upgrade is not supported for this change.
 
-Leaderboards require replay from the original publication checkpoint. An older store without
-leaderboard metadata refuses startup rather than presenting partial seasons. Rebuild that private
-store before running this version; do not initialize scores from current Character balances.
+Leaderboards count what this store indexed. All-time scores hold the full history only on a store
+replayed from the original publication checkpoint; do not initialize scores from current Character
+balances. An older store without leaderboard metadata refuses startup.
 
 Boot marks a fresh store with the numeric analytics format (`idx:analytics_schema` =
 `compact-v1`) and refuses a store holding any other format. Ordinary resumes remain network-free and append the configured latest package to the stored activity lineage.

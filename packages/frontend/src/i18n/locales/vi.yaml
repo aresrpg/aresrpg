@@ -822,6 +822,9 @@ admin_page:
   revenue_over_time_body: Mọi doanh thu giao thức theo nguồn
   item_royalties: Bản quyền vật phẩm
   character_royalties: Bản quyền nhân vật
+  community_vested: 'KARES cộng đồng đã mở khóa'
+  claim_community: 'Nhận KARES'
+  community_claimed: 'Đã nhận KARES cộng đồng'
   character_creation_revenue: Tạo nhân vật
   kolizeum_revenue: Phí đấu trường
   tournament_revenue: Phí giải đấu đã ghi nhận
@@ -1429,6 +1432,7 @@ encyclopedia_page:
   consumable_reset_spells: Đặt lại điểm phép
   consumable_recall: Trở về cổng thế giới
   consumable_city: Đến thành phố {{city}}
+  key_opens: 'Mở {{dungeon}} tại cổng ở thành phố {{city}}. Bị tiêu hao khi vào.'
   consumable_loot_box: Mở thưởng ngẫu nhiên
   consumable_reward_heading: PHẦN THƯỞNG
   consumable_rewards: THƯỞNG CÓ THỂ NHẬN
@@ -2191,6 +2195,39 @@ item_categories:
   weapon: Vũ khí
   tool: Công cụ
   relic_slot: Di vật {{number}}
+packs_page:
+  title: 'Gói thẻ'
+  line: 'Mua một gói và gói mở ngay. Giữ thẻ, rao bán hoặc bán lại.'
+  closed: 'Gói thẻ chưa mở.'
+  loading: 'Đang tải'
+  pot: 'Quỹ của nhà'
+  kares: '{amount} KARES'
+  pick_tier: 'Gói'
+  not_sold: 'Chưa bán'
+  tier_not_sold: 'Gói này chưa được bán.'
+  open_count: 'Mở {count}'
+  balance: 'Bạn có {amount} KARES.'
+  low_balance: 'Bạn có {amount} KARES. Không đủ cho gói này.'
+  sign_in: 'Đăng nhập để mở gói.'
+  holds: 'Trong một gói có gì'
+  sells_for: 'Bán lại được {amount} KARES'
+  grade_common: 'Thường'
+  grade_rare: 'Hiếm'
+  grade_epic: 'Sử thi'
+  grade_legendary: 'Huyền thoại'
+  grade_secret: 'Bí mật'
+  pulls: 'Lượt mở gần đây'
+  pulls_empty: 'Chưa có gói nào được mở.'
+  my_cards: 'Thẻ của tôi'
+  my_cards_empty: 'Bạn chưa có thẻ nào.'
+  sell_back: 'Bán lại · {amount} KARES'
+  confirm_sell: 'Xác nhận · {amount} KARES'
+  out_of_funds: 'Tạm thời hết quỹ, hãy thử lại sau'
+  list: 'Rao bán trên chợ'
+  sold: 'Đã bán lại thẻ'
+  spell_caption: 'Phép của Yajin · cấp {level}'
+  market_band_line: 'Mở một gói, giữ thẻ hoặc bán lại.'
+  market_band_cta: 'Mở gói'
 kares_page:
   ledger_intro: 'Token cho phần thưởng, staking và rương của AresRPG. Chỉ phát hành một lần; mỗi lần đốt đều giảm nguồn cung.'
   buy_aftermath: 'Mua trên Aftermath'
@@ -2318,15 +2355,12 @@ leaderboard_page:
   unclaimed: Chưa nhận
   reset_in: Đặt lại {{time}}
   xp: Kinh nghiệm chiến đấu
-  kills: Hạ quái
-  dungeons: Ngục tối
   jobs: Kinh nghiệm nghề
   marketplace: Chợ
-  kolizeum: Đấu trường
-  zones: Khám phá
-  feeding: Cho thú ăn
-  gathering: Thu thập
   category: Danh mục
+  period: 'Thời gian'
+  period_month: 'Tháng này'
+  period_all: 'Mọi thời điểm'
   user: Người dùng
   score: Điểm
   you: Bạn
@@ -2336,14 +2370,8 @@ leaderboard_page:
   retry: Thử lại
   suins_hint: 'Tên SuiNS mặc định đã xác minh được hiển thị dưới dạng tên định danh. Nếu chưa có tên đã xác minh, địa chỉ ví sẽ được hiển thị.'
   xp_description: Kinh nghiệm thắng trận của mọi nhân vật. Chuyển nhượng không chuyển điểm đã kiếm.
-  kills_description: Quái địch bị hạ trong các trận thắng, tính một lần mỗi trận cho từng địa chỉ thắng.
-  dungeons_description: Phòng cuối hoàn thành, tính một lần mỗi trận cho từng địa chỉ hoàn thành.
   jobs_description: Kinh nghiệm thu thập và chế tạo của mọi nhân vật. Khắc ngọc không cho kinh nghiệm.
   marketplace_description: Tổng giá trị SUI mua và bán trên chợ, gồm cả nhân vật.
-  kolizeum_description: SUI nhận từ thắng đấu trường, gồm cả tiền cược hoàn lại.
-  zones_description: Khám phá lần đầu khu vực chung. Làm mới khu vực không được tính.
-  feeding_description: Số lần cho thú ăn thành công. Số lượng thức ăn không nhân điểm.
-  gathering_description: Số đơn vị tài nguyên thu hoạch, gồm thưởng thu thập hiếm.
   job_FARMER: Nông dân
   job_HERBALIST: Người hái thuốc
   job_MINER: Thợ mỏ
@@ -3252,6 +3280,7 @@ agent_page:
   command_craft: 'Chế tạo'
   command_equip: 'Đổi trang bị'
   command_loot: 'Mở chiến lợi phẩm'
+  command_card_sell: 'Bán lại thẻ'
   command_consumable: 'Dùng vật phẩm tiêu hao'
   command_points: 'Cộng điểm'
   command_create: 'Tạo anh hùng'
@@ -3267,6 +3296,19 @@ agent_page:
   run_notice_requirement: 'Anh hùng này thiếu công cụ, cấp độ hoặc nguyên liệu cho hoạt động này. Hãy cung cấp thứ cần thiết hoặc chọn hoạt động khác.'
   run_notice_plan: 'Bot của bạn cần một kế hoạch mới cho hoạt động này. Hãy dừng rồi bắt đầu lại, hoặc nhờ ứng dụng AI của bạn điều chỉnh.'
   run_notice_place: 'Từ chỗ đang đứng, nó không thể đi bộ tới nơi đó. Hãy dừng nó và chọn nơi khác.'
+  run_wait_health: 'Đang hồi máu trước trận đấu tiếp theo.'
+  run_wait_fight: 'Đang chờ đồng đội kết thúc trận đấu.'
+  totals_since: 'Từ khi kế hoạch này bắt đầu'
+  totals_experience: 'Kinh nghiệm'
+  totals_items: 'Vật phẩm nhận được'
+  totals_fights: 'Trận thắng'
+  totals_fees: 'Phí mạng'
+  totals_lost: 'Thua'
+  totals_none: 'Chưa có gì'
+  map_zoom_in: 'Phóng to'
+  map_zoom_out: 'Thu nhỏ'
+  map_fights: 'Trận ở đây: {fights}'
+  totals_players: 'Người chơi'
   run_ended_objective_reached: 'Đã đạt mục tiêu bạn đặt.'
   run_ended_fee_cap_reached: 'Đã chạm giới hạn phí bạn đặt.'
   run_ended_run_cap_reached: 'Đã xong số lượt bạn yêu cầu.'
@@ -3364,7 +3406,7 @@ site:
   market: 'Chợ'
   play: 'Chơi'
   agent: 'AI'
-  staking: 'Staking'
+  staking: 'Kiếm'
   leaderboards: 'Bảng xếp hạng'
   portfolio: 'Danh mục'
   footer_learn: 'Tìm hiểu'

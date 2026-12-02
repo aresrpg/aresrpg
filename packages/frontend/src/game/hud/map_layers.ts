@@ -267,3 +267,73 @@ export const draw_self_arrow = (
   context.stroke()
   context.restore()
 }
+
+/** A count at the centre of each zone that has one: how many times something happened there. */
+export const draw_zone_counts = (
+  context: CanvasRenderingContext2D,
+  view: MapView,
+  counts: ReadonlyMap<string, number>
+): void => {
+  for (const [key, count] of counts) {
+    const [zx, zz] = key.split(':').map(Number)
+    const { px, pz } = to_canvas(
+      chain_to_client_coordinate((zx! + 0.5) * ZONE_SIZE),
+      chain_to_client_coordinate((zz! + 0.5) * ZONE_SIZE),
+      view.center_x,
+      view.center_z,
+      view.size,
+      view.radius
+    )
+    if (px < 0 || pz < 0 || px > view.size || pz > view.size) continue
+    const label = String(count)
+    context.font = '700 13px var(--font-mono, monospace)'
+    const radius = Math.max(11, context.measureText(label).width / 2 + 7)
+    context.fillStyle = 'rgba(244, 185, 135, 0.95)'
+    context.beginPath()
+    context.arc(px, pz, radius, 0, Math.PI * 2)
+    context.fill()
+    context.strokeStyle = 'rgba(10, 10, 15, 0.85)'
+    context.lineWidth = 2
+    context.stroke()
+    context.fillStyle = '#1c1509'
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.fillText(label, px, pz + 0.5)
+  }
+}
+
+/** A round portrait above each position, ringed; the chosen one is ringed in the accent. Chain space. */
+export const draw_portraits = (
+  context: CanvasRenderingContext2D,
+  view: MapView,
+  portraits: readonly Readonly<{ x: number; z: number; image: CanvasImageSource | null; chosen: boolean }>[]
+): void => {
+  const size = 36
+  for (const { x, z, image, chosen } of portraits.toSorted(
+    (left, right) => Number(left.chosen) - Number(right.chosen)
+  )) {
+    const { px, pz } = to_canvas(
+      chain_to_client_coordinate(x),
+      chain_to_client_coordinate(z),
+      view.center_x,
+      view.center_z,
+      view.size,
+      view.radius
+    )
+    if (px < 0 || pz < 0 || px > view.size || pz > view.size) continue
+    const cy = pz - size * 0.7
+    context.save()
+    context.beginPath()
+    context.arc(px, cy, size / 2, 0, Math.PI * 2)
+    context.fillStyle = 'rgb(4, 4, 4)'
+    context.fill()
+    context.clip()
+    if (image) context.drawImage(image, px - size / 2, cy - size / 2, size, size)
+    context.restore()
+    context.beginPath()
+    context.arc(px, cy, size / 2, 0, Math.PI * 2)
+    context.strokeStyle = chosen ? 'rgb(244, 185, 135)' : 'rgb(240, 238, 232)'
+    context.lineWidth = chosen ? 3 : 2
+    context.stroke()
+  }
+}

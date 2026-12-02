@@ -162,6 +162,15 @@ export const dispose_audio = (): void => {
   audio_pool.clear()
 }
 
+/** Silences every pooled voice of one key and rewinds it, for a long clip whose scene ends early. */
+export const stop_audio = (key: string): void => {
+  audio_pool.get(key)?.forEach((voice) => {
+    const { player } = voice
+    player.pause()
+    player.currentTime = 0
+  })
+}
+
 export const play_audio = (key: string, volume = default_audio_volume(key)): void => {
   const scaled_volume = scale_audio_volume(volume)
   if (scaled_volume === 0) return

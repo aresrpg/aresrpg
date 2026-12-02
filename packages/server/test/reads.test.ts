@@ -21,6 +21,7 @@ import {
 import { get_admin_overview_section } from '../src/reads/get_admin_overview.ts'
 import { parse_analytics_totals, ZERO_TOTALS } from '../src/reads/get_analytics_totals.ts'
 import { rank_member } from '../src/reads/get_leaderboard.ts'
+import { get_box_openings } from '../src/reads/get_box_openings.ts'
 import { get_market_history } from '../src/reads/get_market_history.ts'
 import { get_market_prices, parse_price_bucket } from '../src/reads/get_market_prices.ts'
 import { get_tournaments } from '../src/reads/get_tournaments.ts'
@@ -107,7 +108,8 @@ test('subscriptions are refcounted with a delayed release; a refused watch rolls
     expect([watcher.has('pos:w:0:0'), unhandled]).toEqual([false, []])
     await watcher.watch('pos:w:0:0', () => {})
     expect([attempts, watcher.has('pos:w:0:0')]).toEqual([2, true])
-    expect(await flaky_mesh.publish('pos:w:0:0', { kind: 'leave' })).toBeUndefined()
+    // A failed publication resolves null: it says nothing about who listens.
+    expect(await flaky_mesh.publish('pos:w:0:0', { kind: 'leave' })).toBeNull()
   } finally {
     process.off('unhandledRejection', record)
   }
@@ -237,16 +239,19 @@ test('leaderboard money orders exactly beyond Number; a read during pending writ
     publisher: fake_redis({ call }).redis,
     on_lost: () => {},
   })
-  const snapshot = await bus.leaderboard({ metric: 'xp', id: 7 })
+  const snapshot = await bus.leaderboard({ metric: 'xp', period: 'all', id: 7 })
   expect(snapshot.entries.map(({ address: who, score }) => [who, score])).toEqual([
     [address(0), '9007199254740993'],
     [address(1), '9007199254740992'],
     [address(2), '17'],
   ])
-  expect(await bus.leaderboard_rank('xp', address(1))).toMatchObject({ rank: 2, score: '9007199254740992' })
-  expect(await bus.leaderboard_rank('xp', address(9))).toBeNull()
+  expect(await bus.leaderboard_rank({ metric: 'xp', period: 'all' }, address(1))).toMatchObject({
+    rank: 2,
+    score: '9007199254740992',
+  })
+  expect(await bus.leaderboard_rank({ metric: 'xp', period: 'all' }, address(9))).toBeNull()
   state.pending = 'unacknowledged write'
-  await expect(bus.leaderboard({ metric: 'xp', id: 8 })).rejects.toThrow('updating')
+  await expect(bus.leaderboard({ metric: 'xp', period: 'all', id: 8 })).rejects.toThrow('updating')
 })
 
 test('market volume windows and price buckets stay exact; a corrupt or partial price read cannot look like no trading', async () => {
@@ -417,6 +422,27 @@ test('market history keeps seller rows and exact 30-day revenue, and a corrupt r
     profits: [{ kiosk: '0xkiosk', amount_mist: '77' }],
   })
   await expect(get_market_history(graph, bus(['broken']), { address: '0xme' })).rejects.toThrow('coordinate separator')
+})
+
+test('box openings merge the named boxes newest first by chain order, and a corrupt retained row fails loudly', async () => {
+  const opening = (id: string, box_template: string) =>
+    `${id}|${JSON.stringify({ box_template, rolled_template: '0xcard', amount: 1, opener: '0xme', ts_ms: 5 })}`
+  const stored: Record<string, string[]> = {
+    '0xlinen': [opening('9:0:2', '0xlinen'), opening('9:0:1', '0xlinen')],
+    '0xbrass': [opening('10:3:0', '0xbrass')],
+  }
+  const bus = { box_openings: async (box: string) => stored[box] ?? [] }
+  const rows = await get_box_openings(bus, ['0xlinen', '0xbrass', '0xabsent'])
+  expect(rows.map(({ id }) => id)).toEqual(['10:3:0', '9:0:2', '9:0:1'])
+  expect(rows[0]).toEqual({
+    id: '10:3:0',
+    box_template: '0xbrass',
+    rolled_template: '0xcard',
+    amount: 1,
+    opener: '0xme',
+    ts_ms: 5,
+  })
+  await expect(get_box_openings({ box_openings: async () => ['1:1:1|{}'] }, ['0xlinen'])).rejects.toThrow('shape')
 })
 
 test('SuiNS shows a reverse name only when it resolves forward to the same address, and caches both answers', async () => {

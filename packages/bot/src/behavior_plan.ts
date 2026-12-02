@@ -25,8 +25,8 @@ import { nearest_gather, select_group, type SelectedAction } from './behavior_ta
 import { select_dungeon_step, select_join } from './behavior_team.ts'
 import { evaluate_behavior, empty_behavior_memory, type BehaviorResult } from './behavior_tree.ts'
 import { behavior_condition } from './behavior_facts.ts'
-import type { BehaviorAction, BehaviorRun, BehaviorScript } from './behavior_script.ts'
-import { observe_dungeon } from './behavior_tally.ts'
+import type { BehaviorAction, BehaviorCondition, BehaviorRun, BehaviorScript } from './behavior_script.ts'
+import { observe_hero } from './behavior_tally.ts'
 import type { ControlTransaction } from './store.ts'
 import { ended_run } from './run_ref.ts'
 import { identifier, nonempty, object_schema } from './gameplay_schema.ts'
@@ -226,10 +226,20 @@ const states = {
   replan: 'awaiting_ai',
   action: 'action',
 } as const
+/** Why an authored wait holds its run, in a fixed code the player's page names: low health, or a teammate
+ * still in a fight. Any other condition says nothing more than the wait itself. */
+const wait_issue = (condition: BehaviorCondition | undefined, hero: string): string | undefined => {
+  if (!condition || !('fact' in condition) || 'type' in condition) return undefined
+  const { fact, op, value } = condition
+  if (['hp', 'hp_percent'].includes(fact.type) && ['lt', 'lte'].includes(op)) return 'recovering_health'
+  // The player's sentence says a teammate fights: the hero's own fight is not that.
+  const teammate_fights = [fact.type === 'fight', fact.character_id !== hero, op === 'eq', value === true]
+  return teammate_fights.every(Boolean) ? 'waiting_for_fight' : undefined
+}
 /** Called only after the live command and its receipt projection have reconciled. */
 const evaluate_behavior_action = (run: BehaviorRun, previous: Command | null, context: GameplayContext) => {
   const hero = context.snapshot.characters.find(({ id }) => id === run.character_id)
-  const completed = observe_dungeon(consume_completion(run, previous), hero)
+  const completed = observe_hero(consume_completion(run, previous), hero)
   const consumed = completed.observation
     ? {
         ...completed,
@@ -258,7 +268,9 @@ const evaluate_behavior_action = (run: BehaviorRun, previous: Command | null, co
     state: states[result.status],
     action: selected.action,
     record: continuation(consumed, result, selected, observation, prices),
-    issue: result.blocked ? 'observation_unavailable' : (result.reason ?? selected.issue),
+    issue: result.blocked
+      ? 'observation_unavailable'
+      : (result.reason ?? selected.issue ?? wait_issue(result.because, run.character_id)),
     node: result.node,
     journey: selected.journey,
   }
@@ -291,6 +303,15 @@ const nodes = (script: BehaviorScript) => {
 }
 const acting_ids = (script: BehaviorScript) =>
   nodes(script).flatMap((node) => (node.type === 'action' ? action_characters(node.action) : []))
+/** The tournaments a tree plays by itself: those a `tournament_step` leaf names, when the tree also has a
+ * fight leaf. A tree with only one of the two registers and never fights, or fights and never shows up. */
+export const played_tournaments = (script: BehaviorScript | undefined): readonly string[] => {
+  const actions = script ? nodes(script).flatMap((node) => (node.type === 'action' ? [node.action] : [])) : []
+  if (!actions.some(({ type }) => type === 'combat')) return []
+  return actions.flatMap((action) =>
+    action.type === 'call' && action.kind === 'tournament_step' ? [String(action.payload.tournament)] : []
+  )
+}
 /** A tree acts for exactly one hero, the key of its run. Conditions may still read teammates. */
 export const behavior_actor = (script: BehaviorScript): string => {
   const ids = new Set(acting_ids(script))

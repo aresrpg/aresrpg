@@ -134,6 +134,37 @@ describe('loot boxes', () => {
     } as never)
     expect(inputs).toEqual([plan.input])
   })
+  test('card packs are bought within an agreed total, and only an unlisted pack card sells back', async () => {
+    const base = context()
+    const card = { ...item('card_linen_red_ant', 1, 31), category: 'relic' }
+    const pack_context = (kind: 'buy_card_packs' | 'sell_card', payload: Record<string, unknown>) => ({
+      ...base,
+      command: { ...base.command, kind, payload: { character_id: character.id, ...payload } },
+      snapshot: { ...base.snapshot, inventory: { ...base.snapshot.inventory, items: [card] } },
+    })
+    const buy = pack_context('buy_card_packs', { tier: 'card_pack_linen', count: 3, max_total: '75000000000000' })
+    for (const patch of [{ tier: 'card_pack_absent' }, { tier: 'food_crate' }, { count: 51 }, { max_total: '0' }])
+      expect(() => plan_of(pack_context('buy_card_packs', { ...buy.command.payload, ...patch }))).toThrow()
+    const sell = pack_context('sell_card', { item_id: card.id })
+    const with_items = (items: readonly unknown[], listings: readonly unknown[] = []) => ({
+      ...sell,
+      snapshot: { ...sell.snapshot, inventory: { ...sell.snapshot.inventory, items, listings } },
+    })
+    for (const refused of [
+      with_items([{ ...card, item_type: 'sun_eyed_lorito' }]),
+      with_items([card], [{ id: card.id }]),
+    ])
+      expect(() => plan_of(refused as never)).toThrow('card_unavailable')
+    const inputs: unknown[] = []
+    const record = async (input: unknown) => ({ digest: String(inputs.push(input)) })
+    await execute_gameplay_actions(buy, { buy_packs: record } as never)
+    await execute_gameplay_actions(sell, { sell_card: record } as never)
+    expect(inputs).toEqual([plan_of(buy).input, plan_of(sell).input])
+    expect(inputs).toEqual([
+      { tier_item_type: 'card_pack_linen', count: 3, max_total: 75_000_000_000_000n },
+      { item_id: card.id, custody: { kiosk: character.kiosk, kiosk_cap: character.kiosk_cap } },
+    ])
+  })
   test('opening and collection wait for both receipt-proven inventory and indexed claims', () => {
     const f = context()
     const bag = f.snapshot.inventory.items[0]!

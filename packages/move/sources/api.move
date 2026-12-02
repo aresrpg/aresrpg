@@ -8,6 +8,7 @@ module aresrpg::api;
 
 use aresrpg_kares::kares::KARES;
 use sui::coin_registry::Currency;
+use aresrpg_rewards::packs::{Self, House};
 use aresrpg_seed::{item_rows::{Self, ItemTemplate}, recipe_rows::Recipe};
 use aresrpg::{
   character::{Self, Character, NameRegistry},
@@ -53,6 +54,9 @@ use sui::{
   transfer::Receiving,
   transfer_policy::{TransferPolicy, TransferRequest},
 };
+
+/// Proof to the pack house that this package burned the card it asks to be paid for.
+public struct CardBurned() has drop;
 
 const EDeleteWhileEquipped: u64 = 1101; // delete_character: unequip everything first
 const EDeleteWhileAmbushed: u64 = 1102; // delete_character: face the protector first
@@ -1030,24 +1034,26 @@ public fun discard_crush_claim(claim: CrushClaim, version: &Version) {
   forgemagie::discard_claim(claim);
 }
 
-/// Open a gacha box — burn one unit, roll, receive a soulbound claim. Terminal `&Random`.
-entry fun open_loot_box(
-  registry: &LootRegistry,
-  kiosk: &mut Kiosk,
-  personal: &PersonalKioskCap,
-  box_item_id: ID,
-  box_template: &ItemTemplate,
-  protected_item: &AresRPG_TransferPolicy<Item>,
-  randomness: &Random,
-  version: &Version,
-  ctx: &mut TxContext,
+/// Buy `count` pack packs of one tier and open them at once. Terminal `&Random`.
+entry fun buy_packs<Token>(
+  house: &mut House<Token>, currency: &mut Currency<Token>, payment: Coin<Token>, registry: &LootRegistry,
+  tier: &ItemTemplate, count: u32, randomness: &Random, version: &Version, ctx: &mut TxContext,
 ) {
-  // Any client-side preparation must return its borrowed cap before this terminal call.
-  let cap = personal_cap(personal, version);
+  version.assert_latest();
+  packs::buy(house, currency, item_rows::template_id(tier), count as u64, payment, ctx);
   let mut generator = randomness.new_generator(ctx);
-  loot_box::open_box(
-    registry, kiosk, cap, box_item_id, box_template, protected_item, &mut generator, ctx,
-  );
+  loot_box::roll(registry, tier, count, &mut generator, ctx);
+}
+
+/// Sell one pack card back to the house: burn it and receive its price. Aborts while the pot is short.
+public fun sell_card<Token>(
+  house: &mut House<Token>, kiosk: &mut Kiosk, cap: &KioskOwnerCap, protected_item: &AresRPG_TransferPolicy<Item>,
+  item_id: ID, version: &Version, ctx: &mut TxContext,
+): Coin<Token> {
+  version.assert_latest();
+  let card = { let item: &Item = kiosk.borrow(cap, item_id); item.template() };
+  item::burn(kiosk, cap, protected_item, item_id, 1, ctx);
+  packs::sell(house, CardBurned(), card, ctx)
 }
 
 /// Open a reviewed quantity of one box stack in one terminal Random call.
@@ -1068,28 +1074,20 @@ entry fun open_loot_boxes(
   loot_box::open_boxes(registry, kiosk, cap, box_item_id, box_template, protected_item, count, &mut generator, ctx);
 }
 
-/// Claim the rolled quantity from a box claim (any category; gear stats roll here). Terminal
-/// `&Random`. `existing` merges a stackable result into your held stack (no dust).
+/// Claim one box claim: the batch door with one plan. The gift flow signs exactly this one call.
 entry fun claim_loot(
-  claim: BoxClaim,
-  rolled_template: &ItemTemplate,
-  existing: Option<ID>,
-  kiosk: &mut Kiosk,
-  personal: &PersonalKioskCap,
-  item_policy: &TransferPolicy<Item>,
-  randomness: &Random,
-  version: &Version,
+  claim: BoxClaim, rolled_template: &ItemTemplate, existing: Option<ID>, kiosk: &mut Kiosk,
+  personal: &PersonalKioskCap, item_policy: &TransferPolicy<Item>, randomness: &Random, version: &Version,
   ctx: &mut TxContext,
 ) {
-  // Any client-side preparation must return its borrowed cap before this terminal call.
-  let cap = personal_cap(personal, version);
-  let mut generator = randomness.new_generator(ctx);
-  loot_box::claim_loot(
-    claim, rolled_template, existing, kiosk, cap, item_policy, &mut generator, ctx,
+  claim_loot_batch(
+    vector[claim], vector[item::prepare_plan(rolled_template, existing)], kiosk, personal, item_policy, randomness,
+    version, ctx,
   );
 }
 
-/// Redeem prepared box rewards in one terminal random call.
+/// Redeem prepared box rewards in one terminal random call (any category; gear stats roll here).
+/// A plan's `existing` merges a stackable result into your held stack (no dust).
 entry fun claim_loot_batch(
   claims: vector<BoxClaim>, plans: vector<PM>, kiosk: &mut Kiosk, personal: &PersonalKioskCap,
   item_policy: &TransferPolicy<Item>, randomness: &Random, version: &Version, ctx: &mut TxContext,

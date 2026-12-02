@@ -821,6 +821,9 @@ admin_page:
   revenue_over_time_body: Tous les revenus du protocole par source
   item_royalties: Redevances des objets
   character_royalties: Redevances des personnages
+  community_vested: 'KARES communautaires débloqués'
+  claim_community: 'Réclamer les KARES'
+  community_claimed: 'KARES communautaires réclamés'
   character_creation_revenue: Création de personnages
   kolizeum_revenue: Frais du Kolizéum
   tournament_revenue: Frais de tournoi enregistrés
@@ -1433,6 +1436,7 @@ encyclopedia_page:
   consumable_reset_spells: Réinitialiser les points de sorts
   consumable_recall: Retourne au portail du monde
   consumable_city: 'Voyage vers la cité de {{city}}'
+  key_opens: 'Ouvre {{dungeon}} à son portail dans la cité de {{city}}. Consommée à l’entrée.'
   consumable_loot_box: Ouvre une récompense aléatoire
   consumable_reward_heading: RÉCOMPENSE
   consumable_rewards: RÉCOMPENSES POSSIBLES
@@ -2197,6 +2201,39 @@ item_categories:
   tool: 'Outil'
   relic_slot: 'Relique {{number}}'
 
+packs_page:
+  title: 'Paquets de cartes'
+  line: 'Achetez un paquet, il s’ouvre aussitôt. Gardez la carte, mettez-la en vente ou revendez-la.'
+  closed: 'Les paquets de cartes ne sont pas encore ouverts.'
+  loading: 'Chargement'
+  pot: 'Cagnotte de la maison'
+  kares: '{amount} KARES'
+  pick_tier: 'Paquet'
+  not_sold: 'Pas en vente'
+  tier_not_sold: 'Ce paquet n’est pas encore en vente.'
+  open_count: 'Ouvrir {count}'
+  balance: 'Vous avez {amount} KARES.'
+  low_balance: 'Vous avez {amount} KARES. Ce n’est pas assez pour ce paquet.'
+  sign_in: 'Connectez-vous pour ouvrir des paquets.'
+  holds: 'Ce que contient un paquet'
+  sells_for: 'Se revend {amount} KARES'
+  grade_common: 'Commune'
+  grade_rare: 'Rare'
+  grade_epic: 'Épique'
+  grade_legendary: 'Légendaire'
+  grade_secret: 'Secrète'
+  pulls: 'Derniers tirages'
+  pulls_empty: 'Aucun paquet n’a encore été ouvert.'
+  my_cards: 'Mes cartes'
+  my_cards_empty: 'Vous n’avez pas encore de carte.'
+  sell_back: 'Revendre · {amount} KARES'
+  confirm_sell: 'Confirmer · {amount} KARES'
+  out_of_funds: 'Fonds temporairement épuisés, réessayez plus tard'
+  list: 'Mettre en vente'
+  sold: 'Carte revendue'
+  spell_caption: 'Sort de Yajin · niveau {level}'
+  market_band_line: 'Ouvrez un paquet, gardez la carte ou revendez-la.'
+  market_band_cta: 'Ouvrir des paquets'
 kares_page:
   ledger_intro: 'Le jeton des récompenses, du staking et des caisses d’AresRPG. Émis une seule fois : chaque destruction réduit l’offre.'
   buy_aftermath: 'Acheter sur Aftermath'
@@ -2326,15 +2363,12 @@ leaderboard_page:
   unclaimed: 'Place libre'
   reset_in: 'Réinitialisation {{time}}'
   xp: 'XP de combat'
-  kills: 'Monstres vaincus'
-  dungeons: 'Donjons'
   jobs: 'XP métiers'
   marketplace: 'Marché'
-  kolizeum: 'Kolizéum'
-  zones: 'Découvertes'
-  feeding: 'Repas des familiers'
-  gathering: 'Récolte'
   category: 'Catégorie'
+  period: 'Période'
+  period_month: 'Ce mois-ci'
+  period_all: 'Depuis toujours'
   user: 'Utilisateur'
   score: 'Score'
   you: 'Vous'
@@ -2344,14 +2378,8 @@ leaderboard_page:
   retry: 'Réessayer'
   suins_hint: 'Les noms SuiNS par défaut vérifiés sont affichés comme identifiants. Sans nom vérifié, l’adresse du portefeuille est affichée.'
   xp_description: 'XP gagnée lors des victoires par tous vos personnages. Les transferts ne déplacent jamais les points acquis.'
-  kills_description: 'Monstres vaincus lors des victoires, comptés une seule fois par combat pour chaque adresse gagnante.'
-  dungeons_description: 'Dernières salles terminées avec succès, comptées une seule fois par combat pour chaque adresse.'
   jobs_description: 'XP de récolte et d’artisanat gagnée par tous vos personnages. La forgemagie ne donne pas d’XP.'
   marketplace_description: 'Valeur brute en SUI des achats et ventes sur le marché, personnages inclus.'
-  kolizeum_description: 'SUI versés pour les victoires au Kolizéum, mises rendues incluses.'
-  zones_description: 'Premières découvertes de zones partagées. Les rafraîchissements ne comptent pas.'
-  feeding_description: 'Actions réussies de nourrissage de familiers. La quantité de nourriture ne multiplie pas le score.'
-  gathering_description: 'Unités de ressources récoltées, bonus rares inclus.'
   job_FARMER: 'Paysan'
   job_HERBALIST: 'Herboriste'
   job_MINER: 'Mineur'
@@ -3282,6 +3310,7 @@ agent_page:
   command_craft: 'Fabriquer'
   command_equip: "Changer d'équipement"
   command_loot: 'Ouvrir du butin'
+  command_card_sell: 'Revendre une carte'
   command_consumable: 'Utiliser un consommable'
   command_points: 'Dépenser des points'
   command_create: 'Créer un héros'
@@ -3297,6 +3326,19 @@ agent_page:
   run_notice_requirement: "Il manque à ce héros un outil, un niveau ou des matériaux pour cette activité. Donnez-lui ce qu'il faut, ou choisissez une autre activité."
   run_notice_plan: "Votre bot a besoin d'un nouveau plan pour cette activité. Arrêtez-la puis relancez-la, ou demandez à votre client IA de l'ajuster."
   run_notice_place: 'Il ne peut pas rejoindre ce lieu à pied depuis sa position. Arrêtez-le et choisissez un autre lieu.'
+  run_wait_health: 'Récupère sa vie avant le prochain combat.'
+  run_wait_fight: "Attend qu'un coéquipier termine son combat."
+  totals_since: 'Depuis le début de ce plan'
+  totals_experience: 'Expérience'
+  totals_items: 'Objets gagnés'
+  totals_fights: 'Combats gagnés'
+  totals_fees: 'Frais de réseau'
+  totals_lost: 'Perdus'
+  totals_none: "Rien pour l'instant"
+  map_zoom_in: 'Zoom avant'
+  map_zoom_out: 'Zoom arrière'
+  map_fights: 'Combats ici : {fights}'
+  totals_players: 'Joueurs'
   run_ended_objective_reached: "L'objectif que vous avez fixé est atteint."
   run_ended_fee_cap_reached: 'La limite de frais que vous avez fixée est atteinte.'
   run_ended_run_cap_reached: 'Les passages demandés sont terminés.'
@@ -3394,7 +3436,7 @@ site:
   market: 'Marché'
   play: 'Jouer'
   agent: 'IA'
-  staking: 'Staking'
+  staking: 'Gagner'
   leaderboards: 'Classements'
   portfolio: 'Portfolio'
   footer_learn: 'Découvrir'

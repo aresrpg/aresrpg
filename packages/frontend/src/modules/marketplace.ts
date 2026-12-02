@@ -13,6 +13,8 @@ import { equipment_categories, is_cosmetic_category, type ItemCategory } from '@
 import {
   MAX_TRACKED_CHARACTERS,
   type ListingRow,
+  type BoxOpeningRow,
+  type BoxOpeningsQuery,
   type MarketType,
   type MarketQuery,
   has_market_page,
@@ -86,6 +88,8 @@ export type MarketplaceState = CatalogueProjection &
     /** Every publicly listed type with its quote; null until the first list arrives. Public data: it stays
      *  on screen across pages, reconnections and sign-ins, and each new list replaces it. */
     types: readonly MarketType[] | null
+    /** The newest openings of the loot boxes on screen; null until the observation's first answer. */
+    openings: readonly BoxOpeningRow[] | null
     next_cursor: string | null
     page_cursors: readonly string[]
     /** What the market view on screen observes; null while none is. */
@@ -104,7 +108,7 @@ export type MarketplaceState = CatalogueProjection &
   }>
 
 /** What one market view observes: the listed types alone, an item's offers or the listed heroes. */
-export type MarketSubject = MarketQuery | Readonly<{ kind: 'types' }>
+export type MarketSubject = MarketQuery | BoxOpeningsQuery | Readonly<{ kind: 'types' }>
 
 export type MarketplaceInput =
   | PriceHistoryInput
@@ -133,6 +137,7 @@ export const initial_marketplace_state = (): MarketplaceState =>
   Object.freeze({
     prices: initial_price_history(),
     types: null,
+    openings: null,
     next_cursor: null,
     page_cursors: [],
     observation: null,
@@ -240,6 +245,10 @@ const fold_packet = (
   if (packet.type === 'packet/listings') return fold_catalogue(market, packet, true, address)
   if (packet.type === 'packet/market_types') return Object.freeze({ ...market, types: packet.items })
   if (packet.type === 'packet/market_slice') return fold_slice(market, packet, address)
+  if (packet.type === 'packet/box_openings')
+    return same_observation(market.observation, packet.observation)
+      ? Object.freeze({ ...market, openings: packet.openings })
+      : market
   if (packet.type === 'packet/market_history')
     return Object.freeze({
       ...market,
@@ -261,7 +270,15 @@ const request = (
   requests: market.requests + 1,
 })
 const without_page = (market: MarketplaceState, asked: Pick<MarketplaceState, 'observation' | 'requests'>) =>
-  Object.freeze({ ...market, ...asked, listings: [], ready_request: null, next_cursor: null, page_cursors: [] })
+  Object.freeze({
+    ...market,
+    ...asked,
+    listings: [],
+    openings: null,
+    ready_request: null,
+    next_cursor: null,
+    page_cursors: [],
+  })
 /** Showing the same query again keeps its page and its offers; another query starts on its first page. */
 const observe_subject = (market: MarketplaceState, query: MarketSubject | null): MarketplaceState => {
   if (query === null)

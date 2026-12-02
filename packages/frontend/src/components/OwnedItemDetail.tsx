@@ -7,7 +7,7 @@ import type { ComponentType } from 'react'
 import { item_stat_offset } from '@aresrpg/protocol/character-stats'
 
 import { items_by_type } from '../content/items.ts'
-import { ConsumableEffectSection } from '../encyclopedia/ConsumableEffectSection.tsx'
+import { ItemEffectSection } from '../encyclopedia/ItemEffectSection.tsx'
 import { encyclopedia_text } from '../encyclopedia/copy.ts'
 import { copy_text, type AppCopy } from '../i18n/copy.ts'
 import { PetPower } from '../characters/PetPower.tsx'
@@ -39,12 +39,15 @@ export const OwnedItemDetail = ({
   copy,
   craft_session,
   comparison,
+  item_effect,
   Sheet = ItemSummary,
 }: Readonly<{
   item: OwnedItem
   copy: AppCopy
   craft_session?: ItemCraftSession
   comparison?: ReturnType<typeof equipment_comparison>
+  /** The game passes `key_effect_text`; the site holds no world table and passes nothing. */
+  item_effect?: (item_type: string, text: ReturnType<typeof encyclopedia_text>) => string | null
   Sheet?: ComponentType<ItemDetailProps>
 }>) => {
   const detail = owned_item_details(item)
@@ -67,7 +70,7 @@ export const OwnedItemDetail = ({
           range_to: text('range_to'),
         }}
       >
-        <ConsumableEffectSection consumable={detail.consumable} text={text} />
+        <ItemEffectSection consumable={detail.consumable} effect={item_effect?.(detail.item_type, text)} text={text} />
         <PetPower item={item} text={copy_text(copy.characters_page)} />
       </Sheet>
     </div>

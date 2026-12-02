@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available
 // © 2026 Sceat — All rights reserved. See LICENSE.
-// The rankings page, on the page's ground: a left lane with the title, the reset line and the categories as a quiet
-// index, then the board: its metric, the podium as three cards and the ranked rows. A visitor reads it signed out.
+// The rankings page, on the page's ground: a left lane with the title, the period, the reset line and the categories
+// as a quiet index, then the board: its metric, the podium as three cards and the ranked rows. A visitor reads it signed out.
 // Every place is there at once and the board fills it; a board the server refuses is a toast with a retry, never a
 // line in the page.
 import { useEffect } from 'react'
 import {
   LEADERBOARD_LIMIT,
   LEADERBOARD_METRICS,
+  LEADERBOARD_PERIODS,
+  type Leaderboard,
   type LeaderboardEntry,
   type LeaderboardMetric,
 } from '@aresrpg/protocol'
@@ -17,7 +19,7 @@ import podium_second from '../assets/leaderboards/podium-2.png'
 import podium_third from '../assets/leaderboards/podium-3.png'
 import { copy_text, type AppCopy } from '../i18n/copy.ts'
 import { Choice } from '../marketplace/MarketParts.tsx'
-import { board_metric, FIRST_BOARD, shown_snapshot } from '../modules/leaderboards.ts'
+import { FIRST_BOARD, shown_board, shown_snapshot } from '../modules/leaderboards.ts'
 import { dispatch_app, useSiteStore } from '../store.ts'
 
 import { AgentBadge } from './AgentBadge.tsx'
@@ -38,7 +40,9 @@ const NAME =
 const PODIUM =
   'leaderboard-podium grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_auto] items-center gap-x-3.5 gap-y-0.5 rounded-md border border-line px-5 py-4.5 data-[rank=1]:border-line-strong data-[rank=1]:py-7.5 max-[600px]:grid-cols-[minmax(0,1fr)] max-[600px]:justify-items-center max-[600px]:px-1.5 max-[600px]:py-3 max-[600px]:text-center max-[600px]:data-[rank=1]:py-4.5'
 
-const useMetric = (): LeaderboardMetric => board_metric(useSiteStore((state) => state.leaderboards))
+const useBoard = (): Leaderboard => shown_board(useSiteStore((state) => state.leaderboards))
+const useMetric = (): LeaderboardMetric => useBoard().metric
+const observe = (board: Leaderboard | null) => () => dispatch_app({ type: 'leaderboards/observed', board })
 const inspect = (entry: LeaderboardEntry) => () =>
   dispatch_app({ type: 'leaderboards/inspect', address: entry.address, name: entry.name })
 
@@ -153,10 +157,29 @@ const Podium = ({ copy }: Readonly<{ copy: AppCopy }>) => {
   )
 }
 
-/** When the month's rankings reset. Before the board arrives, a skeleton holds the line. */
+const PERIOD_COPY = { month: 'period_month', all: 'period_all' } as const
+
+/** This month or all time: the same boards over two periods. */
+const Periods = ({ copy }: Readonly<{ copy: AppCopy }>) => {
+  const board = useBoard()
+  const text = copy_text(copy.leaderboard_page)
+  return (
+    <div className="flex gap-5" role="group" aria-label={text('period')}>
+      {LEADERBOARD_PERIODS.map((period) => (
+        <Choice key={period} chosen={period === board.period} pick={observe({ ...board, period })}>
+          {text(PERIOD_COPY[period])}
+        </Choice>
+      ))}
+    </div>
+  )
+}
+
+/** When the month's rankings reset; an all-time board has no such line. Before the board arrives, a skeleton
+ *  holds the line. */
 const ResetCountdown = ({ copy }: Readonly<{ copy: AppCopy }>) => {
   const snapshot = shown_snapshot(useSiteStore((state) => state.leaderboards))
   const locale = useSiteStore(({ locale }) => locale)
+  if (useBoard().period === 'all') return null
   if (!snapshot) return <span aria-hidden="true" className="aui-skeleton h-[calc(11px*1.4)] w-35" />
   const days = Math.max(0, Math.ceil((snapshot.reset_at_ms - snapshot.timestamp_ms) / 86_400_000))
   const time = new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(days, 'day')
@@ -199,7 +222,7 @@ const Rankings = ({ copy }: Readonly<{ copy: AppCopy }>) => {
 
 /** The categories as a quiet index: a column in the lane, one row that scrolls sideways on a phone. */
 const Categories = ({ copy }: Readonly<{ copy: AppCopy }>) => {
-  const current = useMetric()
+  const board = useBoard()
   const text = copy_text(copy.leaderboard_page)
   return (
     <nav
@@ -209,11 +232,7 @@ const Categories = ({ copy }: Readonly<{ copy: AppCopy }>) => {
       aria-label={text('category')}
     >
       {LEADERBOARD_METRICS.map((metric) => (
-        <Choice
-          key={metric}
-          chosen={metric === current}
-          pick={() => dispatch_app({ type: 'leaderboards/observed', metric })}
-        >
+        <Choice key={metric} chosen={metric === board.metric} pick={observe({ ...board, metric })}>
           {text(metric)}
         </Choice>
       ))}
@@ -224,8 +243,8 @@ const Categories = ({ copy }: Readonly<{ copy: AppCopy }>) => {
 const LeaderboardsPage = ({ copy }: Readonly<{ copy: AppCopy }>) => {
   const metric = useMetric()
   // The page says what it shows while it is on screen; the socket observes the rankings only meanwhile.
-  useEffect(() => dispatch_app({ type: 'leaderboards/observed', metric: FIRST_BOARD }), [])
-  useEffect(() => () => dispatch_app({ type: 'leaderboards/observed', metric: null }), [])
+  useEffect(() => observe(FIRST_BOARD)(), [])
+  useEffect(() => observe(null), [])
   const text = copy_text(copy.leaderboard_page)
   return (
     <div className="grid grid-cols-[232px_minmax(0,1fr)] items-start gap-x-10 max-[760px]:grid-cols-1">
@@ -233,6 +252,7 @@ const LeaderboardsPage = ({ copy }: Readonly<{ copy: AppCopy }>) => {
         <h1 className="font-title text-[34px]/[1.1] font-bold tracking-[-0.01em] max-[760px]:text-[28px]">
           {copy.site.leaderboards}
         </h1>
+        <Periods copy={copy} />
         <ResetCountdown copy={copy} />
         <Categories copy={copy} />
       </aside>

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available
 // © 2026 Sceat — All rights reserved. See LICENSE.
-import { has_market_page, type ListingRow, type MarketObservation, type MarketQuery } from '@aresrpg/protocol'
+import {
+  has_market_page,
+  type BoxOpeningsQuery,
+  type ListingRow,
+  type MarketObservation,
+  type MarketQuery,
+} from '@aresrpg/protocol'
 
 export type RecentOfferPage = Readonly<{ key: string; listings: readonly ListingRow[] }>
 type BrowseState = Readonly<{
@@ -10,10 +16,12 @@ type BrowseState = Readonly<{
   recent_pages: readonly RecentOfferPage[]
 }>
 
-export const market_query_key = (query: MarketQuery | Readonly<{ kind: 'types' }>): string => {
+export const market_query_key = (query: MarketQuery | BoxOpeningsQuery | Readonly<{ kind: 'types' }>): string => {
   switch (query.kind) {
     case 'types':
       return 'types'
+    case 'openings':
+      return JSON.stringify(['openings', ...query.boxes])
     case 'offers':
       return JSON.stringify(['offers', query.category, query.item_type, query.cursor ?? ''])
     case 'characters':

@@ -169,6 +169,25 @@ describe('behavior runtime', () => {
     ...script,
     tree: { type: 'selector' as const, children: [structuredClone(script.tree), structuredClone(script.tree)] },
   }
+  test('a run that waits behind a health condition says so; a bare wait says nothing', async () => {
+    const hurt = { fact: { type: 'hp_percent' as const, character_id: character.id }, op: 'lte' as const, value: 100 }
+    const rest = {
+      type: 'sequence' as const,
+      children: [{ type: 'condition' as const, condition: hurt }, { type: 'wait' as const }],
+    }
+    const before = (first: typeof rest | { type: 'wait' }) => ({
+      ...script,
+      tree: { type: 'selector' as const, children: [first, structuredClone(script.tree)] },
+    })
+    const resting = await fixture(before(rest))
+    await resting.tick()
+    expect(await resting.get_run()).toMatchObject({ status: 'waiting', issue: 'recovering_health' })
+    await resting.runtime.stop()
+    const idle = await fixture(before({ type: 'wait' }))
+    await idle.tick()
+    expect([(await idle.get_run()).status, (await idle.get_run()).issue]).toEqual(['waiting', undefined])
+    await idle.runtime.stop()
+  })
   test('a failed or cancelled command completes nothing and is tried again only after the retry delay', async () => {
     for (const [status, issue] of [
       ['failed', 'command_failed'],

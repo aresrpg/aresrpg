@@ -822,6 +822,9 @@ admin_page:
   revenue_over_time_body: 출처별 전체 프로토콜 수익
   item_royalties: 아이템 로열티
   character_royalties: 캐릭터 로열티
+  community_vested: '베스팅된 커뮤니티 KARES'
+  claim_community: 'KARES 수령'
+  community_claimed: '커뮤니티 KARES를 수령했습니다'
   character_creation_revenue: 캐릭터 생성
   kolizeum_revenue: 콜리제움 수수료
   tournament_revenue: 기록된 토너먼트 수수료
@@ -1429,6 +1432,7 @@ encyclopedia_page:
   consumable_reset_spells: 주문 포인트 초기화
   consumable_recall: 월드 포털로 귀환
   consumable_city: '{{city}} 도시로 이동'
+  key_opens: '{{city}} 도시의 포털에서 {{dungeon}}을(를) 엽니다. 입장할 때 소모됩니다.'
   consumable_loot_box: 무작위 보상 열기
   consumable_reward_heading: 보상
   consumable_rewards: 획득 가능한 보상
@@ -2191,6 +2195,39 @@ item_categories:
   weapon: 무기
   tool: 도구
   relic_slot: 유물 {{number}}
+packs_page:
+  title: '카드 팩'
+  line: '팩을 사면 바로 열립니다. 카드는 보관하거나 등록하거나 되팔 수 있습니다.'
+  closed: '카드 팩은 아직 열리지 않았습니다.'
+  loading: '불러오는 중'
+  pot: '하우스 팟'
+  kares: '{amount} KARES'
+  pick_tier: '팩'
+  not_sold: '판매하지 않음'
+  tier_not_sold: '이 팩은 아직 판매하지 않습니다.'
+  open_count: '{count}개 열기'
+  balance: '보유 {amount} KARES.'
+  low_balance: '보유 {amount} KARES. 이 팩을 사기에 부족합니다.'
+  sign_in: '로그인하고 팩을 여세요.'
+  holds: '팩에 들어 있는 것'
+  sells_for: '{amount} KARES에 되팔기'
+  grade_common: '일반'
+  grade_rare: '희귀'
+  grade_epic: '영웅'
+  grade_legendary: '전설'
+  grade_secret: '시크릿'
+  pulls: '최근 개봉'
+  pulls_empty: '아직 열린 팩이 없습니다.'
+  my_cards: '내 카드'
+  my_cards_empty: '아직 카드가 없습니다.'
+  sell_back: '되팔기 · {amount} KARES'
+  confirm_sell: '확인 · {amount} KARES'
+  out_of_funds: '일시적으로 자금이 부족합니다. 나중에 다시 시도하세요'
+  list: '마켓에 등록'
+  sold: '카드를 되팔았습니다'
+  spell_caption: 'Yajin 주문 · 레벨 {level}'
+  market_band_line: '팩을 열고 카드를 보관하거나 되파세요.'
+  market_band_cta: '팩 열기'
 kares_page:
   ledger_intro: 'AresRPG 보상, 스테이킹, 상자를 위한 토큰입니다. 한 번만 발행되며 소각할 때마다 공급량이 줄어듭니다.'
   buy_aftermath: 'Aftermath에서 구매'
@@ -2318,15 +2355,12 @@ leaderboard_page:
   unclaimed: 미수령
   reset_in: '{{time}} 초기화'
   xp: 전투 경험치
-  kills: 몬스터 처치
-  dungeons: 던전
   jobs: 생산 직업 경험치
   marketplace: 거래소
-  kolizeum: 콜리제움
-  zones: 발견
-  feeding: 펫 먹이 주기
-  gathering: 채집
   category: 분류
+  period: '기간'
+  period_month: '이번 달'
+  period_all: '전체 기간'
   user: 사용자
   score: 점수
   you: 나
@@ -2336,14 +2370,8 @@ leaderboard_page:
   retry: 재시도
   suins_hint: '검증된 SuiNS 기본 이름을 핸들로 표시합니다. 검증된 이름이 없으면 지갑 주소를 표시합니다.'
   xp_description: 모든 캐릭터가 전투 승리로 얻은 경험치입니다. 캐릭터를 양도해도 획득 기록은 이동하지 않습니다.
-  kills_description: 승리한 전투에서 처치한 적 몬스터입니다. 승리 주소마다 전투당 한 번씩 집계합니다.
-  dungeons_description: 성공적으로 완료한 마지막 방입니다. 완료 주소마다 전투당 한 번씩 집계합니다.
   jobs_description: 모든 캐릭터가 채집과 제작으로 얻은 경험치입니다. 룬 강화는 경험치를 주지 않습니다.
   marketplace_description: 캐릭터를 포함한 거래소 구매 및 판매의 총 SUI 금액입니다.
-  kolizeum_description: 반환된 참가금을 포함해 콜리제움 승리로 지급받은 SUI입니다.
-  zones_description: 공유 구역의 최초 발견입니다. 구역 새로고침은 집계하지 않습니다.
-  feeding_description: 펫에게 성공적으로 먹이를 준 횟수입니다. 먹이 수량은 점수를 늘리지 않습니다.
-  gathering_description: 희귀 채집 보너스를 포함한 자원 채집 수량입니다.
   job_FARMER: 농부
   job_HERBALIST: 약초 채집가
   job_MINER: 광부
@@ -3250,6 +3278,7 @@ agent_page:
   command_craft: '제작'
   command_equip: '장비 변경'
   command_loot: '전리품 열기'
+  command_card_sell: '카드 되팔기'
   command_consumable: '소모품 사용'
   command_points: '포인트 분배'
   command_create: '영웅 생성'
@@ -3265,6 +3294,19 @@ agent_page:
   run_notice_requirement: '이 영웅에게는 이 활동에 필요한 도구, 레벨 또는 재료가 부족합니다. 필요한 것을 주거나 다른 활동을 선택하세요.'
   run_notice_plan: '이 활동에는 봇의 새 계획이 필요합니다. 중지한 뒤 다시 시작하거나 AI 클라이언트에 조정을 요청하세요.'
   run_notice_place: '지금 있는 곳에서는 그 장소까지 걸어갈 수 없습니다. 중지하고 다른 장소를 고르세요.'
+  run_wait_health: '다음 전투 전에 체력을 회복하는 중입니다.'
+  run_wait_fight: '동료의 전투가 끝나기를 기다리는 중입니다.'
+  totals_since: '이 계획을 시작한 뒤'
+  totals_experience: '경험치'
+  totals_items: '획득한 아이템'
+  totals_fights: '승리한 전투'
+  totals_fees: '네트워크 수수료'
+  totals_lost: '패배'
+  totals_none: '아직 없음'
+  map_zoom_in: '확대'
+  map_zoom_out: '축소'
+  map_fights: '이곳 전투: {fights}'
+  totals_players: '플레이어'
   run_ended_objective_reached: '설정한 목표에 도달했습니다.'
   run_ended_fee_cap_reached: '설정한 수수료 한도에 도달했습니다.'
   run_ended_run_cap_reached: '요청한 횟수를 모두 마쳤습니다.'
@@ -3362,7 +3404,7 @@ site:
   market: '마켓'
   play: '플레이'
   agent: 'AI'
-  staking: '스테이킹'
+  staking: '수익'
   leaderboards: '순위표'
   portfolio: '포트폴리오'
   footer_learn: '알아보기'

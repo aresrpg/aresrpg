@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available
 // © 2026 Sceat — All rights reserved. See LICENSE.
 // One OPEN → CHARGE → BURST → REVEAL timeline presents single and batch rewards.
-// ONE player gesture: consume the box. The open transaction fires on mount; its RECEIPT
+// ONE player gesture: consume the box, or buy a card pack that opens at once. The caller names that
+// transaction as `open`; a card pack also names its drawn `act`, which replaces the charge and the carousel.
+// The open transaction fires on mount; its RECEIPT
 // starts the celebration and names the roll (the event carries the template — the item
 // resolves PURELY off the authored catalog, zero chain reads). The CLAIM is the SILENT
 // claimer's job (modules/claims.ts): the open fold lands the soulbound claim, the claimer
@@ -9,18 +11,20 @@
 // the session. Failures are ONE loud toast each; the claim survives on-chain and retries
 // explicitly from inventory after an unsuccessful automatic attempt. prefers-reduced-motion collapses the celebration.
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { ItemRow } from '@aresrpg/protocol'
+import type { AuthSession } from '@aresrpg/sdk/auth'
+import type { BoxRoll } from '@aresrpg/sdk/character'
 import { Loader2 } from 'lucide-react'
 import { Button, NativeModal } from '@aresrpg/ui'
 
 import { rolled_item_types } from '../content/item_templates.ts'
-import { copy_text, type AppCopy } from '../i18n/copy.ts'
+import { copy_text, type AppCopy, type CopyText } from '../i18n/copy.ts'
 import { dispatch_app, read_app_state, useAppStore } from '../store.ts'
 import { encumbered_asset_ids, stack_merge_sources } from '../inventory_stacks.ts'
 import { toast } from '../toast.ts'
 
-import { BoxRevealCell, type BoxResult } from './BoxRevealCell.tsx'
+import { BoxRevealCell, type BoxPhase, type BoxResult } from './BoxRevealCell.tsx'
 import { useBoxAnimation } from './useBoxAnimation.ts'
 import './box_reveal.css'
 
@@ -33,17 +37,82 @@ const PHASE_TITLE = {
   reveal: 'reveal_eyebrow',
 } as const
 
+/** One cell per box: each charges, spins and lands on its own reward. */
+const BoxGrid = ({
+  item_type,
+  count,
+  phase,
+  rolled,
+  text,
+}: Readonly<{
+  item_type: string
+  count: number
+  phase: BoxPhase
+  rolled: readonly BoxResult[] | null
+  text: CopyText
+}>) => (
+  <div className="boxreveal__grid" data-single={count === 1 ? '' : undefined}>
+    {Array.from({ length: count }, (_, index) => (
+      <div
+        key={index}
+        className="boxreveal__cell"
+        style={{ '--reveal-delay': `${Math.min(index, 8) * 45}ms` } as CSSProperties}
+      >
+        <BoxRevealCell item_type={item_type} phase={phase} roll={rolled?.[index]} text={text} sound={index === 0} />
+      </div>
+    ))}
+  </div>
+)
+
+/** The transaction a reveal presents: it burns or buys the boxes and returns what each one rolled. */
+export type BoxOpen = (wallet: AuthSession) => Promise<readonly BoxRoll[]>
+
+/** Open `count` boxes of one owned stack, folding the burned amounts into the inventory. */
+export const open_owned_boxes =
+  (box: Readonly<ItemRow>, count: number): BoxOpen =>
+  async (wallet) => {
+    const state = read_app_state()
+    const { rolls, inventory_changes } = await wallet.character.open_loot_boxes({
+      count,
+      merge_sources: stack_merge_sources(
+        state.session.inventory,
+        encumbered_asset_ids(state.marketplace.own_listings, state.trade.rows),
+        box
+      ),
+      box_item_id: box.id,
+      box_item_type: box.item_type,
+      custody: { kiosk: box.kiosk },
+    })
+    if (read_app_state().session.wallet === wallet)
+      dispatch_app({ type: 'inventory/amounts_changed', changes: inventory_changes })
+    return rolls
+  }
+
 export const BoxReveal = ({
   box,
-  count = 1,
+  count,
   copy,
   close,
-}: Readonly<{ box: Readonly<ItemRow>; count?: number; copy: AppCopy; close: () => void }>) => {
+  open,
+  act,
+}: Readonly<{
+  box: Readonly<Pick<ItemRow, 'item_type' | 'name'>>
+  count: number
+  copy: AppCopy
+  close: () => void
+  open: BoxOpen
+  /** A drawn opening in place of the charge and the carousel. It calls `done` when its reward has landed. */
+  act?: (rolled: readonly BoxResult[] | null, done: () => void) => ReactNode
+}>) => {
   const t = copy_text(copy.characters_page)
   const wallet = useAppStore(({ session }) => session.wallet)
   const claims = useAppStore(({ session }) => session.claims)
   const [rolled, set_rolled] = useState<readonly BoxResult[] | null>(null)
-  const { phase, skip } = useBoxAnimation(rolled?.map(({ claim_id }) => claim_id).join(',') ?? null, box.item_type)
+  const { phase, skip } = useBoxAnimation(
+    rolled?.map(({ claim_id }) => claim_id).join(',') ?? null,
+    box.item_type,
+    act !== undefined
+  )
   const [escape_ready, set_escape_ready] = useState(false)
   /** the settle is durable and runs without this overlay — after a wait, stop pretending the
    *  player has to watch it (2026-08-22: a claim whose roll had not been projected yet left
@@ -69,19 +138,8 @@ export const BoxReveal = ({
       try {
         const state = read_app_state()
         if (state.session.wallet !== wallet) throw new Error('Wallet changed before opening boxes')
-        const { rolls, inventory_changes } = await wallet.character.open_loot_boxes({
-          count,
-          merge_sources: stack_merge_sources(
-            state.session.inventory,
-            encumbered_asset_ids(state.marketplace.own_listings, state.trade.rows),
-            box
-          ),
-          box_item_id: box.id,
-          box_item_type: box.item_type,
-          custody: { kiosk: box.kiosk },
-        })
+        const rolls = await open(wallet)
         if (read_app_state().session.wallet !== wallet) return
-        dispatch_app({ type: 'inventory/amounts_changed', changes: inventory_changes })
         // the fold lands the claim — the SILENT claimer settles it during the celebration
         dispatch_app({
           type: 'inventory/boxes_opened',
@@ -158,23 +216,11 @@ export const BoxReveal = ({
             <h2>{t(PHASE_TITLE[phase])}</h2>
           </header>
           <div className="boxreveal__body">
-            <div className="boxreveal__grid" data-single={count === 1 ? '' : undefined}>
-              {Array.from({ length: count }, (_, index) => (
-                <div
-                  key={index}
-                  className="boxreveal__cell"
-                  style={{ '--reveal-delay': `${Math.min(index, 8) * 45}ms` } as CSSProperties}
-                >
-                  <BoxRevealCell
-                    item_type={box.item_type}
-                    phase={phase}
-                    roll={rolled?.[index]}
-                    text={t}
-                    sound={index === 0}
-                  />
-                </div>
-              ))}
-            </div>
+            {act && phase !== 'reveal' ? (
+              <div className="boxreveal__act">{act(rolled, skip)}</div>
+            ) : (
+              <BoxGrid item_type={box.item_type} count={count} phase={phase} rolled={rolled} text={t} />
+            )}
           </div>
           <footer className="boxreveal__footer" onClick={(event) => event.stopPropagation()}>
             {animating && <Button onClick={skip}>{t('skip_hint')}</Button>}

@@ -10,6 +10,7 @@ import { Transaction } from '@mysten/sui/transactions'
 
 import { SDK, create_cache } from '../src/client.ts'
 import { create_kares_transaction, kares_actions } from '../src/kares_actions.ts'
+import { create_pack_admin_transaction, decode_pack_house, read_pack_house } from '../src/packs.ts'
 import {
   CLOCK_BCS,
   COMBAT_POT_BCS,
@@ -430,4 +431,65 @@ test('stake reuses a position, claims and withdrawals are one bounded PTB, payou
   })
   await expect(blocked.fund_sui(KARES_UNIT)).rejects.toThrow('NOT submitted')
   expect(refused.calls.executions).toBe(0)
+})
+
+test('the pack house decodes one object read and its treasury transactions name the house and the token', async () => {
+  const pins = { ...kares_test_pins, kares_pack_house: { id: id(900), shared_version: '7' } }
+  const price_rows = (rows: readonly (readonly [number, string])[]) => ({
+    contents: rows.map(([key, value]) => ({ key: id(key), value })),
+  })
+  const house = decode_pack_house({
+    id: id(900),
+    treasury: owner,
+    game: { name: 'api::CardBurned' },
+    treasury_bps: '100',
+    burn_bps: '100',
+    pot: { value: '214' },
+    packs: price_rows([[1, '100']]),
+    cards: price_rows([[2, '80']]),
+  })
+  expect([house.pot, house.treasury_bps, house.packs.get(id(1)), house.cards.get(id(2))]).toEqual([
+    214n,
+    100,
+    100n,
+    80n,
+  ])
+  expect(() => decode_pack_house({ id: id(900), treasury: owner, pot: '-1' })).toThrow('Invalid pack house')
+  // The house module arrives in a rewards upgrade: its type names that upgrade's package, never the original.
+  const stored = {
+    id: id(900),
+    treasury: owner,
+    treasury_bps: '100',
+    burn_bps: '100',
+    pot: { value: '214' },
+    packs: price_rows([]),
+    cards: price_rows([]),
+  }
+  const read = (type: string) =>
+    read_pack_house({ core: { getObjects: async () => ({ objects: [{ type, json: stored }] }) } } as never, pins)
+  expect((await read(`${id(555)}::packs::House<${pins.kares_coin_type}>`))?.pot).toBe(214n)
+  for (const type of [
+    `${id(555)}::packs::House<${id(98)}::other::OTHER>`,
+    `${id(555)}::staking::House<${pins.kares_coin_type}>`,
+  ])
+    await expect(read(type)).rejects.toThrow('Unexpected pack house')
+  expect(await read_pack_house({} as never, kares_test_pins)).toBeNull()
+  const no_client = { movePackageService: undefined } as never
+  const build = async (intent: Parameters<typeof create_pack_admin_transaction>[3]) =>
+    (await create_pack_admin_transaction({ pins }, no_client, owner, intent)).getData().commands
+  const withdraw = await build({ kind: 'withdraw', amount: 5n })
+  expect(withdraw.map(({ $kind }) => $kind)).toEqual(['MoveCall', 'TransferObjects'])
+  expect(withdraw[0]?.MoveCall).toMatchObject({
+    module: 'packs',
+    function: 'withdraw',
+    typeArguments: [pins.kares_coin_type],
+  })
+  const card = await build({ kind: 'card_price', template: id(2), price: 80n })
+  expect(card.map(({ MoveCall }) => MoveCall?.function)).toEqual(['set_card_price'])
+  const deposit = await build({ kind: 'deposit', amount: 9n })
+  expect(deposit.at(-1)?.MoveCall?.function).toBe('deposit')
+  await expect(build({ kind: 'withdraw', amount: 0n })).rejects.toThrow('positive u64')
+  await expect(
+    create_pack_admin_transaction({ pins: kares_test_pins }, no_client, owner, { kind: 'deposit', amount: 1n })
+  ).rejects.toThrow('pack house is not configured')
 })

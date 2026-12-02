@@ -10,7 +10,7 @@ import { Store } from 'lucide-react'
 import { ItemSummary } from '../components/ItemSummary.tsx'
 import { ObjectExplorerLink } from '../components/ObjectExplorerLink.tsx'
 import { ItemSnapshotTooltip, useItemDetailHover } from '../components/ItemSnapshotTooltip.tsx'
-import { ConsumableEffectSection } from '../encyclopedia/ConsumableEffectSection.tsx'
+import { ItemEffectSection } from '../encyclopedia/ItemEffectSection.tsx'
 import type { CopyText } from '../i18n/copy.ts'
 import { useNumbers } from '../i18n/useNumbers.ts'
 import { useText } from '../i18n/useText.ts'
@@ -65,10 +65,7 @@ export const MarketItemSheet = ({
       name={item.name}
       stats={item.stats}
     >
-      <ConsumableEffectSection
-        consumable={item.consumable}
-        text={(key, values) => ui(`encyclopedia_page.${key}`, values)}
-      />
+      <ItemEffectSection consumable={item.consumable} text={(key, values) => ui(`encyclopedia_page.${key}`, values)} />
     </ItemSummary>
   )
 }

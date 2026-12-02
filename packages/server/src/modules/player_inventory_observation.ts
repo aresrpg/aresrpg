@@ -13,7 +13,7 @@ import { get_characters } from '../reads/get_characters.ts'
 import { get_my_listings } from '../reads/get_user_economy.ts'
 import { get_trades } from '../reads/get_trades.ts'
 import { coalesced_reader, latest_keyed_reader } from '../latest_read.ts'
-import { create_watcher } from '../pubsub_bus.ts'
+import { BUS_READY, create_watcher } from '../pubsub_bus.ts'
 import { channels, mesh, type EventEnvelope } from '../protocol.ts'
 import logger from '../logger.ts'
 
@@ -118,6 +118,10 @@ const observe_inventory = (
   const want_status = () => {
     void pubsub.mesh.publish(mesh.agent_status_wanted(address), null)
   }
+  // While the mesh subscription was down, a status may have reached nobody and its bot gone quiet: a
+  // restored subscription asks again, exactly as a first one does.
+  pubsub.mesh.emitter.on(BUS_READY, want_status)
+  signal.addEventListener('abort', () => pubsub.mesh.emitter.off(BUS_READY, want_status), { once: true })
   void Promise.all([
     // What only the bot knows about this account arrives from the bot's own socket, through the mesh.
     watch(mesh.agent_status(address), (status: AgentStatus | null) => {

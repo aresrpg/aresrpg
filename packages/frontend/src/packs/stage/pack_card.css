@@ -1,0 +1,281 @@
+/* SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available */
+/* © 2026 Sceat — All rights reserved. See LICENSE. */
+/* The pulled card: paper layers inside a raised rim; the grade shows in the rim metal and the gem. */
+
+@property --ps-nx {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --ps-ny {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+.ps-tcg {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 63/88;
+  --tc: #a8a59d;
+  transform: perspective(820px) rotateY(calc(var(--ps-nx) * 17deg)) rotateX(calc(var(--ps-ny) * -13deg));
+  animation: ps-tcgsway 9s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes ps-tcgsway {
+  0%,
+  100% {
+    --ps-nx: -0.42;
+    --ps-ny: 0.16;
+  }
+  50% {
+    --ps-nx: 0.42;
+    --ps-ny: -0.16;
+  }
+}
+.ps-tcg.ps-live {
+  animation: none;
+}
+.ps-tcg-body {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+.ps-tcg-win {
+  position: absolute;
+  inset: 3.4cqw;
+  border-radius: 2.4cqw;
+  overflow: hidden;
+  background: #0b0b0c;
+}
+.ps-tcg-win::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 9;
+  box-shadow:
+    inset calc(var(--ps-nx) * -3cqw) calc(var(--ps-ny) * -3cqw) 0 0 #000000d9,
+    inset 0 0 4cqw 0 #000000b3;
+}
+.ps-l {
+  position: absolute;
+  inset: -9cqw;
+  transform: translate(calc(var(--ps-nx) * var(--d) * -1cqw), calc(var(--ps-ny) * var(--d) * -1cqw));
+}
+.ps-l img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.ps-l-far {
+  --d: 7.5;
+}
+.ps-l-fx {
+  --d: 5.2;
+}
+.ps-l-mob {
+  --d: 3;
+  inset: auto;
+  left: 50%;
+  bottom: 23cqw;
+  width: 66cqw;
+  margin-left: -33cqw;
+  aspect-ratio: 1;
+  filter: drop-shadow(1.8cqw 2.4cqw 0 #00000073);
+}
+.ps-l-mob img {
+  object-fit: contain;
+}
+.ps-l-fg {
+  --d: 1.2;
+  inset: -3cqw;
+  filter: drop-shadow(1cqw 1.2cqw 0 #00000080);
+}
+.ps-l-ui {
+  --d: 0.35;
+  inset: 0;
+}
+.ps-gem {
+  position: absolute;
+  top: 3.4cqw;
+  right: 3.8cqw;
+  width: 8.4cqw;
+  height: 8.4cqw;
+  rotate: 45deg;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 70%, #fff), color-mix(in srgb, var(--tc) 62%, #000));
+  box-shadow:
+    1.1cqw 0.2cqw 0 #000000a6,
+    inset 0 0 0 0.35cqw #0c0c0c;
+}
+.ps-gem span {
+  rotate: -45deg;
+  font: 700 4.4cqw var(--ps-title);
+  color: #101010;
+}
+.ps-nameplate {
+  position: absolute;
+  left: 3cqw;
+  right: 3cqw;
+  bottom: 3cqw;
+  padding: 2.2cqw 3cqw 2.4cqw;
+  background: #111113;
+  border-radius: 1.4cqw;
+  box-shadow:
+    0.9cqw 1.1cqw 0 #000000a6,
+    inset 0 0 0 0.35cqw color-mix(in srgb, var(--tc) 46%, #000);
+}
+.ps-nameplate b {
+  display: block;
+  font: 700 6cqw/1.1 var(--ps-title);
+  color: #f6f4ee;
+}
+.ps-nameplate span {
+  display: flex;
+  justify-content: space-between;
+  gap: 2cqw;
+  font: 400 3cqw var(--ps-mono);
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--tc) 62%, #d6d3cb);
+  margin-top: 0.9cqw;
+}
+.ps-nameplate span i {
+  font-style: normal;
+}
+.ps-l-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.09;
+  background: linear-gradient(104deg, transparent 40%, #fff 50%, transparent 60%);
+  background-size: 280% 100%;
+  background-position: calc(50% + var(--ps-nx) * -58%) 0;
+}
+.ps-tcg-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 5%/3.58%;
+  padding: 3.4cqw;
+  pointer-events: none;
+  background: var(--rim, linear-gradient(calc(140deg + var(--ps-nx) * 30deg), #2b2b30, #131315 48%, #232327));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.ps-tcg-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 5%/3.58%;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 0.5cqw color-mix(in srgb, var(--tc) 55%, #000),
+    1.6cqw 2.6cqw 0 #00000080;
+}
+.ps-tcg[data-grade='rare'] {
+  --rim: linear-gradient(calc(140deg + var(--ps-nx) * 30deg), #2a3a4a, #12161b 48%, #22303d);
+}
+.ps-tcg[data-grade='epic'] {
+  --rim: linear-gradient(calc(140deg + var(--ps-nx) * 30deg), #3a3350, #15131b 48%, #2e2941);
+}
+.ps-tcg[data-grade='legendary'] {
+  --rim: linear-gradient(calc(118deg + var(--ps-nx) * 46deg), #6b5220, #e3c270 28%, #7c5f25 48%, #f0dc9a 68%, #6b5220);
+}
+.ps-tcg[data-grade='secret'] {
+  --rim: linear-gradient(
+    calc(118deg + var(--ps-nx) * 70deg),
+    #17171a,
+    #4a2f63 22%,
+    #17171a 38%,
+    #6b2836 58%,
+    #17171a 74%,
+    #2a5560 90%,
+    #17171a
+  );
+}
+/* atmosphere: tiny tiled particle fields */
+.ps-l-fx::before,
+.ps-l-fx::after {
+  content: '';
+  position: absolute;
+  inset: -22%;
+  background-repeat: repeat;
+}
+.ps-fx-motes .ps-l-fx::before {
+  background-image:
+    radial-gradient(2px 2px at 20% 80%, #ffdf9e99, transparent),
+    radial-gradient(1.5px 1.5px at 60% 40%, #ffe9b977, transparent),
+    radial-gradient(2px 2px at 85% 65%, #ffd98a88, transparent);
+  background-size: 140px 140px;
+  animation: ps-fxrise 16s linear infinite;
+}
+.ps-fx-embers .ps-l-fx::before {
+  background-image:
+    radial-gradient(2.2px 2.2px at 30% 85%, #ff9a4dbb, transparent),
+    radial-gradient(1.6px 1.6px at 70% 60%, #ffb36b99, transparent),
+    radial-gradient(2px 2px at 50% 30%, #ff7a3aaa, transparent);
+  background-size: 120px 120px;
+  animation: ps-fxrise 7s linear infinite;
+}
+.ps-fx-wisps .ps-l-fx::before {
+  background-image:
+    radial-gradient(26px 14px at 30% 60%, #c3b4f03d, transparent),
+    radial-gradient(20px 12px at 70% 35%, #8fd8dc33, transparent);
+  background-size: 220px 220px;
+  animation: ps-fxsway 11s ease-in-out infinite alternate;
+  filter: blur(2px);
+}
+.ps-fx-sparks .ps-l-fx::before {
+  background-image:
+    radial-gradient(1.8px 1.8px at 25% 90%, #ffe28add, transparent),
+    radial-gradient(1.4px 1.4px at 65% 70%, #ffd45fbb, transparent),
+    radial-gradient(1.2px 1.2px at 85% 45%, #fff2b5aa, transparent);
+  background-size: 100px 100px;
+  animation: ps-fxrise 4.5s linear infinite;
+}
+.ps-fx-threads .ps-l-fx::after {
+  background: radial-gradient(40% 30% at 50% 30%, #ff5a2e26, transparent 70%);
+  animation: ps-fxpulse 3.4s ease-in-out infinite alternate;
+}
+@keyframes ps-fxrise {
+  from {
+    transform: translateY(10%);
+  }
+  to {
+    transform: translateY(-10%);
+  }
+}
+@keyframes ps-fxsway {
+  from {
+    transform: translate(-4%, 2%);
+  }
+  to {
+    transform: translate(4%, -3%);
+  }
+}
+@keyframes ps-fxpulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-tcg,
+  .ps-l-fx::before,
+  .ps-l-fx::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

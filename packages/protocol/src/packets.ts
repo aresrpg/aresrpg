@@ -35,7 +35,7 @@ import {
   type MarketPriceObservation,
   type MarketPriceSnapshot,
 } from './market_prices.ts'
-import { parse_market_observation, type MarketObservation, type MarketType } from './marketplace.ts'
+import { parse_market_observation, type BoxOpeningRow, type MarketObservation, type MarketType } from './marketplace.ts'
 export * from './marketplace.ts'
 export * from './market_prices.ts'
 export * from './leaderboards.ts'
@@ -803,6 +803,9 @@ export type ServerPackets = {
   'packet/agent_status': { status: AgentStatus | null }
   /** To a hosted bot only: an owner started watching its wallet, so it sends its current status. */
   'packet/agent_status_wanted': Record<never, never>
+  /** To a hosted bot only: no owner received the status it stamped `sampled_at`. The bot shares no more
+   * until an owner asks again. It names the status it answers, so a late one never quiets a newer status. */
+  'packet/agent_status_unwatched': { sampled_at: number }
   'packet/agent_observed': {
     id: number
     characters: readonly CharacterRow[]
@@ -920,6 +923,8 @@ export type ServerPackets = {
   'packet/leaderboard': { snapshot: LeaderboardSnapshot }
   'packet/leaderboard_error': { observation: LeaderboardObservation; reason: 'unavailable' }
   'packet/market_slice': MarketPage & { observation: MarketObservation }
+  /** The newest openings of the boxes an `openings` observation names, sent again when one of them opens. */
+  'packet/box_openings': { observation: MarketObservation; openings: readonly BoxOpeningRow[] }
   /** Every publicly listed type with its quote, sent when the list changes while any market surface is observed. */
   'packet/market_types': { items: readonly MarketType[] }
   'packet/market_prices': { observation: MarketPriceObservation } & MarketPriceSnapshot

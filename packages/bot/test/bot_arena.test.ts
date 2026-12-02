@@ -7,7 +7,8 @@ import type { CharacterRow, FightStateRow, KolizeumLobbyRow, TournamentRow } fro
 
 import dungeons from '../../../seed/content/dungeons.json'
 import { id } from '../../sdk/test/helpers/transport.ts'
-import { arenas_view, tournament_version } from '../src/arena_actions.ts'
+import { arenas_view, tournament_notices, tournament_version } from '../src/arena_actions.ts'
+import { played_tournaments } from '../src/behavior_plan.ts'
 import { next_combat_action } from '../src/combat_plan.ts'
 import { fight_checkpoint_id, type GameplayContext } from '../src/gameplay_context.ts'
 
@@ -197,6 +198,35 @@ test('a tournament step takes the action the shared rules offer, and pays no mor
   // The match is over and nothing is owed: the step fails so a tree moves on to its next leaf.
   const lost: TournamentRow = { ...running, status: 'finished', teams: [{ ...running.teams[0]!, place: 0 }, rival] }
   expect(() => plan(observing(lost, [free()]), step())).toThrow('tournament_idle')
+  // Without being asked, a read announces a tournament a hero may still enter, with its prizes and what
+  // an unattended hero needs. Once the hero is registered, it says so while no running plan plays it.
+  const prize = { place: 1, template: id(40), amount: 1 }
+  const funded = { ...open, sui_pool: '2500000000', kares_pool: id(41), token_pool: '7000000000', rewards: [prize] }
+  expect(tournament_notices(observing(funded, [free()]), [])).toMatchObject([
+    {
+      code: 'tournament_open',
+      tournament: cup,
+      character_ids: [ally_id],
+      text: expect.stringMatching(
+        /can enter it\. To win: 2\.5 SUI, 7 KARES, 1 item for place 1\..*1 a side.*entry fee is 0\.1 SUI.*tournament_step.*combat leaf/
+      ),
+    },
+  ])
+  const hosted = (tournaments?: readonly string[]) => [{ character_id: ally_id, status: 'active', tournaments }]
+  expect(tournament_notices(admitted, hosted()).map(({ code }) => code)).toEqual(['tournament_needs_plan'])
+  expect(tournament_notices(admitted, hosted([cup]))).toEqual([])
+  expect(tournament_notices(observing(lost, [free()]), [])).toEqual([])
+  // A tree plays a tournament only when it both takes its steps and fights.
+  const leaf = (action: object) => ({ type: 'action' as const, action })
+  const steps = leaf({ type: 'call', ...step() })
+  const fights = leaf({ type: 'combat', profiles: [] })
+  const script = (...children: object[]) =>
+    ({ version: '1', objective: { title: 'Cup' }, tree: { type: 'selector', children } }) as never
+  expect([
+    played_tournaments(script(steps, fights)),
+    played_tournaments(script(steps)),
+    played_tournaments(undefined),
+  ]).toEqual([[cup], [], []])
   // A step is proven by its row moving past the version it read.
   expect([tournament_version(registering.snapshot, cup), tournament_version(admitted.snapshot, cup)]).toEqual([
     '4',

@@ -1075,6 +1075,29 @@ for (const network of ['mainnet', 'testnet']) {
     red('L-DUP', `airdrop.json holds two ${network} giftcards with one derived id`)
 }
 
+// ── card packs (money) ───────────────────────────────────────────────────
+// The house pot pays for a card, so a pack's cards come from that one pack's roll and from nowhere else,
+// and a pack is sold by the house only: it is never dropped, crafted, offered or gifted.
+const pack_rows = items.filter((row) => row.item_type.startsWith('card_pack_'))
+const pack_cards = pack_rows.flatMap((row) => (row.consumable?.rewards ?? []).map((reward) => reward.item_type))
+const house_sold = new Set([...pack_rows.map((row) => row.item_type), ...pack_cards])
+// The acquisition model knows every route the game gives an item by: crafting, gathering and mob drops.
+// The sources it does not model are named here: the shop, gifts and the other boxes.
+const other_sources = [
+  ...[...house_sold].filter(
+    (item_type) =>
+      acquisition[item_type]?.routes.length || acquisition[item_type]?.craft || rare_gatherable_types.has(item_type)
+  ),
+  ...(mastery.offers ?? []).map((offer) => offer.item_type),
+  ...[...airdrop.giftcards, ...giftcard_batches].map((card) => card.item_type),
+  ...items
+    .filter((row) => !pack_rows.includes(row))
+    .flatMap((row) => (row.consumable?.rewards ?? []).map((reward) => reward.item_type)),
+].filter((item_type) => house_sold.has(item_type))
+if (other_sources.length)
+  red('P-SOURCE', `card pack items have a source outside the house: ${[...new Set(other_sources)].join(', ')}`)
+if (new Set(pack_cards).size !== pack_cards.length) red('P-SHARED', 'one card is rolled by two packs or twice by one')
+
 // ── icons (M6) ───────────────────────────────────────────────────────────────────────────
 // Canonical small icons are required for lists; optional `_hd` renders never substitute for a missing thumbnail.
 const icons_dir = join(seed_dir, 'icons', 'items')

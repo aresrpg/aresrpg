@@ -28,12 +28,39 @@ const from_centre = (bound: string): Schema => ({
 })
 const distance_band = { min_distance: from_centre('Smallest'), max_distance: from_centre('Largest') } as const
 /** One place of a world; the distance band is optional on each. */
+/** A place is named by its identifier. The schema lists every one, so a caller never guesses it from
+ * the name the game displays ("City of the Ruins" is the_ruins). */
+const identifier_of = (kind: string, identifiers: readonly string[]): Schema => ({
+  oneOf: [...new Set(identifiers)].map((identifier) => ({ const: identifier })),
+  description: `The ${kind} identifier, exactly as listed here; never its displayed name.`,
+})
 const area_schema = (place: Readonly<Record<string, Schema>>): Schema => ({
-  ...object_schema({ world: nonempty, ...place, ...distance_band }),
+  ...object_schema({
+    world: identifier_of(
+      'world',
+      worlds_source.map(({ world }) => world)
+    ),
+    ...place,
+    ...distance_band,
+  }),
   required: ['world', ...Object.keys(place)],
 })
 export const WORLD_AREA_SCHEMA: Schema = {
-  oneOf: [area_schema({}), area_schema({ city: nonempty }), area_schema({ biome: nonempty })],
+  oneOf: [
+    area_schema({}),
+    area_schema({
+      city: identifier_of(
+        'city',
+        worlds_source.flatMap(({ cities }) => cities.map(({ city }) => city))
+      ),
+    }),
+    area_schema({
+      biome: identifier_of(
+        'biome',
+        worlds_source.flatMap(({ terrain }) => terrain?.biomes.map(({ name }) => name) ?? [])
+      ),
+    }),
+  ],
 }
 export const parse_world_area = (value: unknown): WorldArea | undefined => {
   if (value === undefined) return undefined

@@ -14,13 +14,15 @@ export type BehaviorMemory = Readonly<{
   completed: readonly string[]
   selected: Readonly<Record<string, number>>
 }>
-export type BehaviorResult<Action> = Readonly<{
+export type BehaviorResult<Action, Condition = unknown> = Readonly<{
   status: 'success' | 'failure' | 'waiting' | 'complete' | 'replan' | 'action'
   memory: BehaviorMemory
   node?: string
   action?: Action
   reason?: string
   blocked?: boolean
+  /** The condition an authored wait stands behind: the last one its sequence passed. */
+  because?: Condition
 }>
 const below = (root: string, path: string) => path === root || path.startsWith(`${root}/`)
 const clear_subtree = (root: string, memory: BehaviorMemory): BehaviorMemory => ({
@@ -35,13 +37,14 @@ export const evaluate_behavior = <Action, Condition>(
   memory: BehaviorMemory,
   condition: (value: Condition) => boolean | null,
   action_status: (value: Action, path: string) => BehaviorResult<Action>['status'] = () => 'action'
-): BehaviorResult<Action> => {
+): BehaviorResult<Action, Condition> => {
   type Node = BehaviorNode<Action, Condition>
-  type Visit = (node: Node, path: string, retained: BehaviorMemory) => BehaviorResult<Action>
+  type Result = BehaviorResult<Action, Condition>
+  type Visit = (node: Node, path: string, retained: BehaviorMemory) => Result
   const handlers = {
     condition: (node, _path, retained) => {
       const value = condition(node.condition)
-      const statuses = new Map<boolean | null, BehaviorResult<Action>['status']>([
+      const statuses = new Map<boolean | null, Result['status']>([
         [null, 'waiting'],
         [true, 'success'],
         [false, 'failure'],
@@ -68,11 +71,7 @@ export const evaluate_behavior = <Action, Condition>(
     sequence: (node, path, retained) => sequence(node.children, path, retained),
     selector: (node, path, retained) => selector(node.children, path, retained),
   } satisfies {
-    [Kind in Node['type']]: (
-      node: Node & { type: Kind },
-      path: string,
-      retained: BehaviorMemory
-    ) => BehaviorResult<Action>
+    [Kind in Node['type']]: (node: Node & { type: Kind }, path: string, retained: BehaviorMemory) => Result
   }
   // The mapped handlers preserve the discriminant/argument correlation at dispatch.
   const visit: Visit = (node, path, retained) => (handlers[node.type] as Visit)(node, path, retained)
@@ -80,13 +79,16 @@ export const evaluate_behavior = <Action, Condition>(
     children: readonly BehaviorNode<Action, Condition>[],
     path: string,
     retained: BehaviorMemory
-  ): BehaviorResult<Action> => {
+  ): Result => {
     let current = retained
+    let passed: Condition | undefined
     for (const [index, child] of children.entries()) {
       const result = visit(child, `${path}/${index}`, current)
       current = result.memory
       if (result.status === 'failure') return { ...result, memory: clear_subtree(path, current) }
+      if (child.type === 'wait') return { ...result, because: passed }
       if (result.status !== 'success') return result
+      if (child.type === 'condition') passed = child.condition
     }
     return { status: 'success', memory: current }
   }
@@ -94,7 +96,7 @@ export const evaluate_behavior = <Action, Condition>(
     children: readonly BehaviorNode<Action, Condition>[],
     path: string,
     retained: BehaviorMemory
-  ): BehaviorResult<Action> => {
+  ): Result => {
     let current = retained
     for (const [index, child] of children.entries()) {
       const child_path = `${path}/${index}`

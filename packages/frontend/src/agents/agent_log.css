@@ -172,3 +172,83 @@
   font-family: var(--aui-font);
   font-size: 12px;
 }
+
+/* The run's totals: four columns under the map, each one number and the rows it is made of. */
+.agent-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--aui-hair);
+}
+.agent-total {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px 20px 28px;
+  border-left: 1px solid var(--aui-hair);
+}
+.agent-total:first-child {
+  border-left: 0;
+}
+/* A row's name and its value are joined by a dotted leader. */
+.agent-leader {
+  flex: 1;
+  min-width: 10px;
+  height: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--aui-ink) 26%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+}
+@media (max-width: 980px) {
+  .agent-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .agent-total:nth-child(3) {
+    border-left: 0;
+  }
+  .agent-total:nth-child(n + 3) {
+    border-top: 1px solid var(--aui-hair);
+  }
+}
+@media (max-width: 560px) {
+  .agent-totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agent-total {
+    border-left: 0;
+  }
+  .agent-total + .agent-total {
+    border-top: 1px solid var(--aui-hair);
+  }
+}
+
+/* The map of the shown hero: the game's own terrain painter, as large as the pane allows. */
+.agent-map {
+  position: relative;
+  border-bottom: 1px solid var(--aui-hair);
+  background: var(--aui-void);
+}
+.agent-map canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(62dvh, 640px);
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.agent-map-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.agent-map-place {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  color: var(--aui-soft);
+  font-size: 12px;
+}

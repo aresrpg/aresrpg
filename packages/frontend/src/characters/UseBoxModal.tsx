@@ -11,7 +11,7 @@ import { copy_text, type AppCopy } from '../i18n/copy.ts'
 import { encumbered_asset_ids, stack_merge_sources } from '../inventory_stacks.ts'
 import { useAppStore } from '../store.ts'
 
-import { BoxReveal } from './BoxReveal.tsx'
+import { BoxReveal, open_owned_boxes } from './BoxReveal.tsx'
 
 export const UseBoxModal = ({ box, copy, close }: Readonly<{ box: ItemRow; copy: AppCopy; close: () => void }>) => {
   const [count, set_count] = useState('1')
@@ -33,7 +33,8 @@ export const UseBoxModal = ({ box, copy, close }: Readonly<{ box: ItemRow; copy:
   const amount = Number(count)
   const valid = Number.isInteger(amount) && amount >= 1 && amount <= maximum
   const text = copy_text(copy.characters_page)
-  if (opening !== null) return <BoxReveal box={box} count={opening} copy={copy} close={close} />
+  if (opening !== null)
+    return <BoxReveal box={box} count={opening} copy={copy} close={close} open={open_owned_boxes(box, opening)} />
   return (
     <ModalFrame close={close} close_label={copy.wallet_close} label={text('use_amount')} max_width="max-w-sm">
       <form

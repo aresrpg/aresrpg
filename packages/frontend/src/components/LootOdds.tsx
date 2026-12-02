@@ -7,7 +7,8 @@ import type { ReactNode } from 'react'
 import { item_detail_icon } from '../content/item_detail_assets.ts'
 import { useNumbers } from '../i18n/useNumbers.ts'
 
-export type LootReward = Readonly<{ item_type: string; name: string; amount: number; percent: number }>
+/** `note` replaces the amount line, for a reward that says more than how many: a card's stats and price. */
+export type LootReward = Readonly<{ item_type: string; name: string; amount: number; percent: number; note?: string }>
 
 const TILE =
   'group relative grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-ui border border-line bg-surface-low px-3 py-2.5 text-left text-text no-underline shadow-none hover:border-line-strong'
@@ -49,7 +50,9 @@ export const LootOdds = ({
                 </span>
                 <span className="grid min-w-0 gap-0.5">
                   <span className="line-clamp-2 text-sm leading-tight font-bold wrap-anywhere">{reward.name}</span>
-                  <span className="font-mono text-xs text-muted tabular-nums">×{numbers.number(reward.amount)}</span>
+                  <span className="font-mono text-xs whitespace-pre-line text-muted tabular-nums">
+                    {reward.note ?? `×${numbers.number(reward.amount)}`}
+                  </span>
                 </span>
                 {random && (
                   <b

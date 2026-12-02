@@ -224,7 +224,8 @@ export type DoorArgs = {
     cap: Resolvable
   }
   discard_crush_claim: { claim: Resolvable }
-  open_loot_box: { kiosk: Resolvable; personal: Resolvable; box_item_id: string; box_template: Resolvable }
+  buy_packs: { house: Resolvable; payment: Resolvable; tier: Resolvable; count: number; coin_type?: string }
+  sell_card: { house: Resolvable; kiosk: Resolvable; cap: Resolvable; item_id: string; coin_type?: string }
   open_loot_boxes: {
     kiosk: Resolvable
     personal: Resolvable
@@ -574,8 +575,10 @@ export const DOORS: Readonly<Record<keyof DoorArgs, string>> = {
   redeem_rune:
     'api::redeem_rune|package|obj! claim,obj template,u8 stat,u8 tier,id? existing,obj! kiosk,obj cap,pin item_policy,pin version',
   discard_crush_claim: 'api::discard_crush_claim|package|obj! claim,pin version',
-  open_loot_box:
-    'api::open_loot_box|package|pin loot_registry,obj! kiosk,obj personal,id box_item_id,obj box_template,pin item_protected_policy,random,pin version',
+  buy_packs:
+    'api::buy_packs<Token>|package|obj! house,pin! kares_currency,obj! payment,pin loot_registry,obj tier,u32 count,random,pin version',
+  sell_card:
+    'api::sell_card<Token>|package|obj! house,obj! kiosk,obj cap,pin item_protected_policy,id item_id,pin version',
   open_loot_boxes:
     'api::open_loot_boxes|package|pin loot_registry,obj! kiosk,obj personal,id box_item_id,obj box_template,u32 count,pin item_protected_policy,random,pin version',
   claim_loot:

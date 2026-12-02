@@ -62,7 +62,7 @@ A future checkpoint timestamp represents a root. At the same location, its times
 | End Turn / timeout crank / force start | Fight checkpoint + generated `CONTRACT_CONSTANTS` |
 | Feed a pet | `floor(chain_timestamp_ms / 86,400,000)` greater than its last feed day |
 | Start/complete Mastery | Current Sui epoch and assignment fields |
-| Leaderboard reset | Returned UTC calendar-month reset timestamp |
+| Leaderboard reset | Returned UTC calendar-month reset timestamp; it applies to the `month` period only |
 
 ## Submit once and recover honestly
 

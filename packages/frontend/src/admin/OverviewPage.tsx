@@ -18,12 +18,12 @@ import { dispatch_app, useAppStore } from '../store.ts'
 import { format_sui, format_sui_short } from '../wallet_amount.ts'
 
 import { admin_range_label, AdminRangeSelector } from './AdminRangeSelector.tsx'
-import { useAdminRevenue } from './useAdminRevenue.ts'
-import type { AdminRevenue } from './useAdminRevenue.ts'
+import { PANEL, Stat, text } from './admin_parts.tsx'
+import { TreasuryStrip } from './TreasuryStrip.tsx'
+import { useAdminRevenue, type AdminRevenue } from './useAdminRevenue.ts'
 import type { AdminOverviewState } from './admin_state.ts'
 import { MetricChart, type MetricSeries, type MetricValueKind } from './MetricChart.tsx'
 
-const PANEL = 'border border-border bg-surface/96 shadow-[0_18px_50px_rgba(0,0,0,0.24)]'
 const COLORS = Object.freeze({
   gold: '#c8963c',
   blue: '#70bdf2',
@@ -32,7 +32,6 @@ const COLORS = Object.freeze({
   cyan: '#55c7b6',
   orange: '#d97745',
 })
-const text = (copy: Readonly<Record<string, string>>, key: string, fallback: string): string => copy[key] || fallback
 const sui_number = (mist: string): number => Number(BigInt(mist)) / 1_000_000_000
 const display_count = (value: number | null | undefined): string =>
   typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString() : '—'
@@ -94,13 +93,6 @@ const KpiGroup = ({ children, label, tone }: Readonly<{ children: ReactNode; lab
     </section>
   )
 }
-
-const Stat = ({ label, value }: Readonly<{ label: string; value: string }>) => (
-  <div className="min-w-0 border-r border-border px-3 last:border-r-0">
-    <span className="block truncate text-[11px] text-faint">{label}</span>
-    <strong className="mt-1 block truncate text-[14px] font-medium text-text tabular-nums">{value}</strong>
-  </div>
-)
 
 const KpiCard = ({
   detail,
@@ -286,45 +278,6 @@ const character_series = (
       area: true,
     },
   ])
-
-const claim_label = (copy: Readonly<Record<string, string>>, revenue: AdminRevenue, claimable: bigint): string => {
-  if (revenue.claiming) return text(copy, 'claiming', 'Claiming…')
-  return `${text(copy, 'claim', 'Claim')} ${claimable > 0n ? `${format_sui(claimable, 2)} SUI` : ''}`
-}
-const treasury_value = (revenue: AdminRevenue): string =>
-  revenue.treasury_mist === null ? '—' : `${format_sui(revenue.treasury_mist, 2)} SUI`
-const claim_disabled = (revenue: AdminRevenue): boolean =>
-  !revenue.connected || revenue.claimable <= 0n || revenue.claiming || revenue.claim_blocked
-
-export const TreasuryStrip = ({
-  copy,
-  revenue,
-}: Readonly<{ copy: Readonly<Record<string, string>>; revenue: AdminRevenue }>) => {
-  const item = revenue.royalties.find((row) => row.kind === 'item')?.balance_mist ?? 0n
-  const character = revenue.royalties.find((row) => row.kind === 'character')?.balance_mist ?? 0n
-  const { claimable } = revenue
-  return (
-    <section className={`${PANEL} flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3`}>
-      <div className="mr-auto min-w-0">
-        <span className="text-[12px] text-faint">{text(copy, 'treasury', 'Treasury')}</span>
-        <strong className="ml-3 text-[15px] font-medium text-gold tabular-nums">{treasury_value(revenue)}</strong>
-      </div>
-      <Stat label={text(copy, 'item_royalties', 'Item royalties')} value={`${format_sui(item, 2)} SUI`} />
-      <Stat
-        label={text(copy, 'character_royalties', 'Character royalties')}
-        value={`${format_sui(character, 2)} SUI`}
-      />
-      <button
-        className="h-10 shrink-0 border border-gold/40 bg-gold/8 px-4 text-[12px] text-gold disabled:opacity-30"
-        disabled={claim_disabled(revenue)}
-        onClick={revenue.claim}
-        type="button"
-      >
-        {claim_label(copy, revenue, claimable)}
-      </button>
-    </section>
-  )
-}
 
 const LoadingOverview = ({
   copy,

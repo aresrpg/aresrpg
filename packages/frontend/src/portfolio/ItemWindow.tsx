@@ -20,42 +20,62 @@ import type { useMarketSell } from '../marketplace/useMarketSell.ts'
 import type { BagCell } from './bag.ts'
 import { ACTIONS } from './HeroCard.tsx'
 
-/**
- * One cell of the bag: the item and its stats, then what the player can do with it. A stackable cell stands for
- * every stack of its type, and each action takes them all. Listing opens the page's sale form on the stack the
- * other stacks merge into; the transfer is the one between the owner's two accounts (`useAgentKiosk`), which
- * reads the cell's stacks from the account's `items`. The bot sells by its own commands, so its items offer no
- * listing here.
- */
-export const ItemWindow = ({
-  copy,
-  cell,
-  items,
-  on_bot,
-  kiosk,
-  sale,
+/** The cell's move between the owner's two accounts. It runs on with a toast, so the window closes. */
+const Transfer = ({
+  bag: { cell, items, on_bot, kiosk },
+  label,
   close,
-}: Readonly<{
-  copy: AppCopy
+}: Readonly<{ bag: BagActions; label: (key: string) => string; close: () => void }>) => (
+  <Button
+    busy={kiosk.busy || kiosk.state.phase === 'loading'}
+    disabled={
+      kiosk.state.phase !== 'ready' ||
+      kiosk.busy ||
+      kiosk.blocked ||
+      cell.items.some(({ id }) => kiosk.pending_ids.has(id))
+    }
+    onClick={() => {
+      kiosk.offer([cell.item.id], on_bot ? 'withdraw' : 'deposit', items)
+      close()
+    }}
+  >
+    <ArrowLeftRight size={16} aria-hidden="true" />
+    {label(on_bot ? 'transfer_to_player' : 'transfer_to_bot')}
+  </Button>
+)
+
+/** What a cell of the bag adds to its item: the account's stacks and the two gestures that move them. */
+type BagActions = Readonly<{
   cell: BagCell
   items: readonly ItemRow[]
   on_bot: boolean
   kiosk: AgentKioskController
   sale: ReturnType<typeof useMarketSell>
+}>
+
+/**
+ * One item of an account: its sheet and where to read more about it. An equipped item stops there. A cell of
+ * the bag (`bag`) adds what the player can do with it: a stackable cell stands for every stack of its type, and
+ * each action takes them all. Listing opens the page's sale form on the stack the other stacks merge into; the
+ * transfer is the one between the owner's two accounts (`useAgentKiosk`), which reads the cell's stacks from the
+ * account's `items`. The bot sells by its own commands, so its items offer no listing here.
+ */
+export const ItemWindow = ({
+  copy,
+  item,
+  bag,
+  close,
+}: Readonly<{
+  copy: AppCopy
+  item: Omit<ItemRow, 'kiosk'>
+  bag?: BagActions
   close: () => void
 }>) => {
-  const { item } = cell
   const market = copy_text(copy.marketplace_page)
   const text = copy_text(copy.portfolio_page)
-  const listable = on_bot
+  const listable = bag?.on_bot
     ? undefined
-    : sale.items.find(({ row, merge_sources }) => row.id === item.id || merge_sources.includes(item.id))
-  const can_transfer = [
-    kiosk.state.phase === 'ready',
-    !kiosk.busy,
-    !kiosk.blocked,
-    !cell.items.some(({ id }) => kiosk.pending_ids.has(id)),
-  ]
+    : bag?.sale.items.find(({ row, merge_sources }) => row.id === item.id || merge_sources.includes(item.id))
   return (
     <ItemDetailContext.Provider value="summary">
       <ModalFrame label={market('item')} close={close} close_label={copy.wallet_close} max_width="max-w-sm">
@@ -64,28 +84,15 @@ export const ItemWindow = ({
           data-portfolio-item={item.id}
         >
           <OwnedItemDetail item={item} copy={copy} />
-          <AgentKioskStatus kiosk={kiosk} copy={copy} />
+          {bag && <AgentKioskStatus kiosk={bag.kiosk} copy={copy} />}
           <div className={ACTIONS}>
-            {listable && (
-              <Button tone="primary" onClick={() => sale.choose(listable)}>
+            {bag && listable && (
+              <Button tone="primary" onClick={() => bag.sale.choose(listable)}>
                 <Tag size={16} aria-hidden="true" />
                 {market('list_for_sale')}
               </Button>
             )}
-            {kiosk.pairing && (
-              <Button
-                busy={kiosk.busy || kiosk.state.phase === 'loading'}
-                disabled={!can_transfer.every(Boolean)}
-                onClick={() => {
-                  // The move runs on with a toast; the cell shows it moving and the visitor goes on.
-                  kiosk.offer([item.id], on_bot ? 'withdraw' : 'deposit', items)
-                  close()
-                }}
-              >
-                <ArrowLeftRight size={16} aria-hidden="true" />
-                {text(on_bot ? 'transfer_to_player' : 'transfer_to_bot')}
-              </Button>
-            )}
+            {bag?.kiosk.pairing && <Transfer bag={bag} label={text} close={close} />}
             <a className="aui-button aui-button--neutral" href={market_item_href(item.item_type)}>
               <Store size={16} aria-hidden="true" />
               {text('view_market')}

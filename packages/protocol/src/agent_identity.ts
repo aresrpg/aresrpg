@@ -60,6 +60,17 @@ export type AgentStatus = Readonly<{
     fees_mist?: string
     /** Dungeon runs this run saw end since its tree was started or replaced. */
     dungeon_runs?: number
+    /** The hero's experience and each job's when the run first saw it. What the hero gained since is the
+     * difference with its row now, which the reader holds: the gain is derived, never sent. */
+    start?: Readonly<{ experience: string; jobs: Readonly<Record<string, string>> }>
+    /** Items the run's own receipts gave since its tree was started or replaced: item type to quantity. */
+    items?: Readonly<Record<string, number>>
+    /** Fights the run settled and won, by the first enemy's monster type; and those it lost. */
+    won?: Readonly<Record<string, number>>
+    lost?: number
+    /** Fights the run settled, by the zone the fight stood in (`world:zx:zz`): only the zones it fought in
+     * most recently, oldest first. The bot bounds the list. */
+    zones?: Readonly<Record<string, number>>
     /** Set on a run that ended by itself, to its `RunEnding`. Such a run holds no hero; the bot keeps
      * telling it until that hero starts again. */
     ended?: string
@@ -86,6 +97,12 @@ const optional_text = (value: unknown): boolean => value === undefined || text(v
 const optional_mist = (value: unknown): boolean => value === undefined || (text(value) && /^-?\d+$/.test(String(value)))
 const optional_count = (value: unknown): boolean =>
   value === undefined || (Number.isSafeInteger(value) && Number(value) >= 0)
+const optional_counts = (value: unknown): boolean =>
+  value === undefined || (plain(value) && Object.values(value).every((count) => optional_count(count)))
+const digits = (value: unknown): boolean => text(value) && /^\d+$/.test(String(value))
+const valid_start = (value: unknown): boolean =>
+  value === undefined ||
+  (plain(value) && digits(value.experience) && plain(value.jobs) && Object.values(value.jobs).every(digits))
 const valid_objective = (value: unknown): boolean =>
   value === undefined ||
   (plain(value) &&
@@ -104,6 +121,11 @@ const valid_run = (value: unknown): boolean =>
     valid_objective(value.objective),
     optional_mist(value.fees_mist),
     optional_count(value.dungeon_runs),
+    valid_start(value.start),
+    optional_counts(value.items),
+    optional_counts(value.won),
+    optional_count(value.lost),
+    optional_counts(value.zones),
     optional_text(value.ended),
   ].every(Boolean)
 const valid_direct = (value: unknown): boolean =>

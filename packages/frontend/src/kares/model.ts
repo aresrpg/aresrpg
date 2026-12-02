@@ -2,17 +2,20 @@
 // © 2026 Sceat — All rights reserved. See LICENSE.
 
 import type { AuthSession } from '@aresrpg/sdk/auth'
-import type { KaresStakingSnapshot, KaresBalances } from '@aresrpg/sdk/kares'
+import type { KaresStakingSnapshot, KaresBalances, PackAdminIntent } from '@aresrpg/sdk/kares'
 
 import { format_sui, parse_sui_amount } from '../wallet_amount.ts'
 
-export type FinanceSession = Pick<AuthSession, 'address' | 'kares'>
+export type FinanceSession = Pick<AuthSession, 'address' | 'kares' | 'packs'>
 
 export type FinanceSnapshot = KaresStakingSnapshot
 export type FinanceBalances = KaresBalances
 export type FinanceAction =
   | Readonly<{ kind: 'stake' | 'fund_kares' | 'fund_sui' | 'fund_combat'; amount: bigint }>
   | Readonly<{ kind: 'claim_rewards'; ids: readonly string[] }>
+  | Readonly<{ kind: 'claim_community' }>
+  | Readonly<{ kind: 'packs'; intent: PackAdminIntent }>
+  | Readonly<{ kind: 'card_sell'; item_id: string; kiosk: string }>
   | Readonly<{ kind: 'withdraw'; positions: readonly Readonly<{ id: string; amount: bigint }>[]; amount: bigint }>
 export type FinanceRequest = Readonly<{ kind: 'refresh' }> | Readonly<{ kind: 'execute'; action: FinanceAction }>
 export type FinanceState = Readonly<{

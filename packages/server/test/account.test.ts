@@ -12,6 +12,7 @@ import { create_agent_identity } from '@aresrpg/sdk/agent-multisig'
 import { create_game_state } from '../src/game_state.ts'
 import { MAX_BUFFERED_BYTES } from '../src/player_output.ts'
 import { channels, mesh } from '../src/protocol.ts'
+import { BUS_READY } from '../src/pubsub_bus.ts'
 
 import { create_player, settle, types_of, wire } from './harness.ts'
 
@@ -60,7 +61,7 @@ test('an open socket reads the market, rankings and profiles anonymously; accoun
     for (const packet of [
       { type: 'packet/market_observe', observation: { kind: 'offers', category: 'hat', item_type: 'hat', request: 1 } },
       { type: 'packet/market_prices_observe', observation: { item_type: 'hat', id: 2 } },
-      { type: 'packet/leaderboard_observe', observation: { metric: LEADERBOARD_METRICS[0], id: 4 } },
+      { type: 'packet/leaderboard_observe', observation: { metric: LEADERBOARD_METRICS[0], period: 'all', id: 4 } },
       { type: 'packet/inspection_request', id: 5, query: { kind: 'profile', address: target, after: null } },
       { type: 'packet/character_owner_request', id: 6, character_id: target },
     ])
@@ -250,7 +251,11 @@ test('a graph read past the socket allowance is refused before the graph; only a
     // Extra null fields never turn a read into a free cancellation.
     for (const packet of [
       { type: 'packet/market_observe', observation: { kind: 'characters', request: 5 }, fight: null },
-      { type: 'packet/leaderboard_observe', observation: { metric: LEADERBOARD_METRICS[0], id: 7 }, query: null },
+      {
+        type: 'packet/leaderboard_observe',
+        observation: { metric: LEADERBOARD_METRICS[0], period: 'month', id: 7 },
+        query: null,
+      },
       {
         type: 'packet/inspection_request',
         id: 8,
@@ -482,10 +487,8 @@ test('a foreign pairing is refused before any read; the verified owner streams t
   const owner_socket = create_player({ ...viewer, claim: { stage: 'signed', address: owner } })
   const bot_wire = wire({ shared_pubsub: shared.pubsub, owns: false })
   const bot_socket = create_player({ ...bot_wire, address: bot.address })
-  const impostor = create_player({
-    ...wire({ shared_pubsub: shared.pubsub, owns: false }),
-    address: `0x${'9'.repeat(64)}`,
-  })
+  const impostor_wire = wire({ shared_pubsub: shared.pubsub, owns: false })
+  const impostor = create_player({ ...impostor_wire, address: `0x${'9'.repeat(64)}` })
   const observed = () =>
     viewer.sent.filter(
       (packet): packet is Extract<ServerPacket, { type: 'packet/inventory_observed' }> =>
@@ -510,7 +513,11 @@ test('a foreign pairing is refused before any read; the verified owner streams t
       id: 2,
       packet: { type: 'packet/inventory', items: [{ ...item, kiosk: 'kiosk' }] },
     })
-    expect(shared.published).toContainEqual({ channel: mesh.agent_status_wanted(bot.address), payload: null })
+    const asked = () => [...shared.published].filter(({ channel }) => channel === mesh.agent_status_wanted(bot.address))
+    expect(asked()).toHaveLength(1)
+    // A restored subscription may have missed a status: the owner's watch asks the bot again.
+    shared.pubsub.emitter.emit(BUS_READY)
+    expect(asked()).toHaveLength(2)
     const delta = { type: 'packet/item_removed' as const, item: item.id, version: '2' }
     shared.pubsub.emitter.emit(channels.social(bot.address), { type: 'ItemProjected', data: { packet: delta } })
     expect(observed().at(-1)).toEqual({ type: 'packet/inventory_observed', id: 2, packet: delta })
@@ -522,6 +529,14 @@ test('a foreign pairing is refused before any read; the verified owner streams t
       { type: 'packet/inventory_observed', id: 2, packet: { type: 'packet/agent_status', status } },
     ])
     expect(bot_socket.is_agent()).toBe(true)
+    // The relay itself says who listened: the watched bot is told nothing, and the socket whose status
+    // reached no owner is told so, with the stamp of that status, so it stops sharing until asked.
+    const unwatched = (sent: readonly ServerPacket[]) =>
+      sent.filter(({ type }) => type === 'packet/agent_status_unwatched')
+    expect([unwatched(bot_wire.sent), unwatched(impostor_wire.sent)]).toEqual([
+      [],
+      [{ type: 'packet/agent_status_unwatched', sampled_at: status.sampled_at }],
+    ])
     owner_socket.on_message(JSON.stringify({ type: 'packet/inventory_observe', id: 3, observation }))
     await settle()
     expect(bot_wire.sent).toContainEqual({ type: 'packet/agent_status_wanted' })

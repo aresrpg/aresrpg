@@ -16,6 +16,7 @@ import { EquipmentDoll } from '../components/EquipmentDoll.tsx'
 import { ObjectExplorerLink } from '../components/ObjectExplorerLink.tsx'
 import { ItemDetailView } from '../components/ItemDetailView.tsx'
 import { OwnedItemDetail } from '../components/OwnedItemDetail.tsx'
+import { key_effect_text } from '../encyclopedia/key_effect.ts'
 import { stat_name, type AppCopy } from '../i18n/copy.ts'
 import { AgentKioskPanel } from '../agents/AgentKioskPanel.tsx'
 import { useAgentKiosk } from '../agents/useAgentKiosk.ts'
@@ -259,6 +260,7 @@ export default function EquipmentTab({
               onClick={() => set_inspected_id(null)}
             />
             <OwnedItemDetail
+              item_effect={key_effect_text}
               Sheet={ItemDetailView}
               item={inspected}
               copy={copy}

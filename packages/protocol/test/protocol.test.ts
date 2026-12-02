@@ -17,6 +17,7 @@ import {
   parse_server_packet,
   travel_proof_ready,
   LEADERBOARD_METRICS,
+  LEADERBOARD_PERIODS,
   ZONE_RESEARCH_TTL_MS,
   type ItemRow,
   type MobGroupRow,
@@ -132,7 +133,9 @@ test('market and leaderboard observations fold a bounded value or null and refus
       { kind: 'offers', category: 'resource', item_type: 'wood', request: 2 },
     ],
     'packet/market_prices_observe': [{ item_type: 'quartz', id: 1 }],
-    'packet/leaderboard_observe': LEADERBOARD_METRICS.map((metric) => ({ metric, id: 1 })),
+    'packet/leaderboard_observe': LEADERBOARD_METRICS.flatMap((metric) =>
+      LEADERBOARD_PERIODS.map((period) => ({ metric, period, id: 1 }))
+    ),
   }
   for (const [type, observations] of Object.entries(accepted))
     for (const observation of [null, ...observations])
@@ -146,10 +149,11 @@ test('market and leaderboard observations fold a bounded value or null and refus
       { item_type: 'quartz', id: 1, arbitrary: true },
     ],
     'packet/leaderboard_observe': [
-      { metric: 'unknown', id: 1 },
-      { metric: 'xp', id: 1, season: 0 },
-      { metric: 'xp', id: 1, season: '1' },
-      { metric: 'xp', id: 1e20 },
+      { metric: 'kills', period: 'month', id: 1 },
+      { metric: 'xp', id: 1 },
+      { metric: 'xp', period: 'week', id: 1 },
+      { metric: 'xp', period: 'all', id: 1, season: 0 },
+      { metric: 'xp', period: 'all', id: 1e20 },
     ],
   }
   for (const [type, observations] of Object.entries(rejected))

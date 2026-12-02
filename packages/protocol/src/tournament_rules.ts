@@ -237,10 +237,19 @@ export const tournament_registration = (row: TournamentRow) => {
 export const tournament_refund_available = (row: TournamentRow): boolean =>
   [row.kares_pool !== null, !row.token_refunded, ['finished', 'cancelled'].includes(row.status)].every(Boolean)
 
+/** What the event pays in each coin: the pool as it stands while registration is open, the fixed total
+ * once it started. KARES counts only when its pool is bound. One rule for the podium, the page and a notice. */
+export const tournament_pools = (row: TournamentRow): Readonly<{ sui: string; kares: string }> => {
+  const open = row.status === 'open'
+  return {
+    sui: open ? row.sui_pool : row.sui_total,
+    kares: row.kares_pool ? (open ? row.token_pool : row.token_total) : '0',
+  }
+}
+
 export const tournament_podium = (row: TournamentRow) => {
   const final = row.status === 'finished'
-  const sui_total = row.status === 'open' ? row.sui_pool : row.sui_total
-  const token_total = row.kares_pool ? (row.status === 'open' ? row.token_pool : row.token_total) : '0'
+  const { sui: sui_total, kares: token_total } = tournament_pools(row)
   return Array.from({ length: 5 }, (_, index) => {
     const place = index + 1
     const teams = final ? row.teams.flatMap((team, team_index) => (team.place === place ? [team_index] : [])) : []

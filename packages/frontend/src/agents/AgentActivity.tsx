@@ -76,11 +76,12 @@ export const AgentActivityLog = ({
 const AgentObjective = ({
   copy,
   objective,
-  run: { notice, issue },
-}: Readonly<{ copy: AppCopy; objective: HostedObjective; run: Pick<HeroActivity, 'notice' | 'issue'> }>) => (
+  run: { notice, wait, issue },
+}: Readonly<{ copy: AppCopy; objective: HostedObjective; run: Pick<HeroActivity, 'notice' | 'wait' | 'issue'> }>) => (
   <div className="agent-activity-objective" data-issue={issue}>
     <strong>{objective.title}</strong>
     {notice && <p className="agent-activity-now">{copy.agent_page[`run_notice_${notice}`]}</p>}
+    {!notice && wait && <p className="agent-activity-now">{copy.agent_page[wait]}</p>}
     {objective.description && <div>{objective.description}</div>}
     <ul>
       {objective.steps?.map((step, index) => (

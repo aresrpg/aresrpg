@@ -3,7 +3,7 @@
 
 import type {
   ClientPacket,
-  LeaderboardMetric,
+  Leaderboard,
   LeaderboardObservation,
   LeaderboardSnapshot,
   ServerPacket,
@@ -38,7 +38,7 @@ export type LeaderboardsState = Readonly<{
 }>
 export type LeaderboardsInput =
   | InspectionInput
-  | Readonly<{ type: 'leaderboards/observed'; metric: LeaderboardMetric | null }>
+  | Readonly<{ type: 'leaderboards/observed'; board: Leaderboard | null }>
   | Readonly<{ type: 'leaderboards/refresh' }>
 
 const WAITING: LeaderboardBoard = Object.freeze({ status: 'waiting' })
@@ -50,11 +50,13 @@ export const initial_leaderboards_state = (): LeaderboardsState => ({
 })
 
 /** The board a visit opens on. */
-export const FIRST_BOARD: LeaderboardMetric = 'xp'
+export const FIRST_BOARD: Leaderboard = { metric: 'xp', period: 'month' }
 
 /** The board the view shows: the one it observes, or the first one before it does. */
-export const board_metric = ({ observation }: Pick<LeaderboardsState, 'observation'>): LeaderboardMetric =>
-  observation?.metric ?? FIRST_BOARD
+export const shown_board = ({ observation }: Pick<LeaderboardsState, 'observation'>): Leaderboard =>
+  observation ?? FIRST_BOARD
+
+const same_board = (a: Leaderboard, b: Leaderboard): boolean => a.metric === b.metric && a.period === b.period
 
 /** The board on screen, or none yet. */
 export const shown_snapshot = ({ board }: Pick<LeaderboardsState, 'board'>): LeaderboardSnapshot | null =>
@@ -75,9 +77,9 @@ export const leaderboard_subscription = (state: SiteState, previous: SiteState):
   return unchanged ? null : packet_of(observation)
 }
 
-const ask = (state: LeaderboardsState, metric: LeaderboardMetric): LeaderboardsState => ({
+const ask = (state: LeaderboardsState, { metric, period }: Leaderboard): LeaderboardsState => ({
   ...state,
-  observation: { metric, id: (state.observation?.id ?? 0) + 1 },
+  observation: { metric, period, id: (state.observation?.id ?? 0) + 1 },
   board: WAITING,
 })
 
@@ -102,7 +104,7 @@ const change_viewer = (state: LeaderboardsState): LeaderboardsState => ({
 
 /** A view that leaves and comes back counts again from one: a packet answers it only for the same board and id. */
 const answers = (observation: LeaderboardObservation | null, packet: LeaderboardObservation): boolean =>
-  observation !== null && observation.id === packet.id && observation.metric === packet.metric
+  observation !== null && observation.id === packet.id && same_board(observation, packet)
 
 const fold_board = (state: LeaderboardsState, packet: Readonly<ServerPacket>): LeaderboardsState => {
   if (packet.type === 'packet/leaderboard_error')
@@ -121,9 +123,9 @@ const identity_changed = (state: SiteState, input: AppInput): boolean =>
   (input.type === 'auth/connected' && state.session.wallet === input.session)
 
 /** The view shows a board, another one, or none. */
-const observe_board = (state: LeaderboardsState, metric: LeaderboardMetric | null): LeaderboardsState => {
-  if (metric === null) return leave(state)
-  return metric === state.observation?.metric ? state : ask(state, metric)
+const observe_board = (state: LeaderboardsState, board: Leaderboard | null): LeaderboardsState => {
+  if (board === null) return leave(state)
+  return state.observation && same_board(state.observation, board) ? state : ask(state, board)
 }
 
 const fold_packet = (state: LeaderboardsState, packet: Readonly<ServerPacket>): LeaderboardsState => {
@@ -132,8 +134,8 @@ const fold_packet = (state: LeaderboardsState, packet: Readonly<ServerPacket>): 
 }
 
 export const reduce_leaderboards = (state: LeaderboardsState, input: AppInput): LeaderboardsState => {
-  if (input.type === 'leaderboards/observed') return observe_board(state, input.metric)
-  if (input.type === 'leaderboards/refresh') return state.observation ? ask(state, state.observation.metric) : state
+  if (input.type === 'leaderboards/observed') return observe_board(state, input.board)
+  if (input.type === 'leaderboards/refresh') return state.observation ? ask(state, state.observation) : state
   if (input.type.startsWith('leaderboards/inspect'))
     return { ...state, inspection: reduce_inspection(state.inspection, input as InspectionInput) }
   return input.type === 'server/packet' ? fold_packet(state, input.packet) : state

@@ -70,7 +70,7 @@ export const has_left_lane = ({ pathname, search }: Readonly<{ pathname: string;
 }
 
 /** The sections of the staking page. The section is the page's hash, so a link can open any one. */
-export const STAKING_SECTIONS = ['staking', 'tokenomics', 'mastery', 'airdrop'] as const
+export const STAKING_SECTIONS = ['staking', 'tokenomics', 'mastery', 'airdrop', 'packs'] as const
 export type StakingSection = (typeof STAKING_SECTIONS)[number]
 /** Staking is the page's first section. */
 export const staking_section_of = (hash: string): StakingSection =>

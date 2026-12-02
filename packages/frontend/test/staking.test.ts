@@ -25,6 +25,7 @@ import { encyclopedia_catalog } from '../src/content/catalog.ts'
 import { mastery_offers } from '../src/content/mastery.ts'
 import { docs_view } from '../src/docs/routes.ts'
 import { offer_view } from '../src/mastery/model.ts'
+import { PACK_GRADES, PACK_TIERS, pack_card, rarest_card } from '../src/packs/model.ts'
 import { SITE_MODULES } from '../src/site_modules.ts'
 
 import { fake_wallet, settle, sign_in, start_surface, type Started } from './harness.ts'
@@ -32,6 +33,7 @@ import { fake_wallet, settle, sign_in, start_surface, type Started } from './har
 const SUI = 1_000_000_000n
 const snapshot = (): FinanceSnapshot => ({
   network: 'testnet',
+  pack_house: null,
   address: '0xparticipant',
   clock_ms: 150n,
   combat_pot: {
@@ -82,6 +84,7 @@ test('a stake signs once; a lagging ownership read is retried, never the transac
   let submissions = 0
   const session: FinanceSession = {
     address: '0xparticipant',
+    packs: {} as never,
     kares: {
       snapshot: async () => {
         reads += 1
@@ -309,4 +312,26 @@ test('every Mastery offer opens its docs page, and a crate lists what it holds, 
     expect(contents.reduce((sum, { percent }) => sum + percent, 0)).toBeCloseTo(100)
   }
   expect(offer_view('scroll_of_oblivion').contents).toBeNull()
+})
+
+test('each card pack tier grades its five cards by odds, and a purchase is drawn for its rarest card', () => {
+  expect(PACK_TIERS.map(({ item_type, rank }) => [item_type, rank])).toEqual([
+    ['card_pack_linen', 1],
+    ['card_pack_brass', 2],
+    ['card_pack_gilded', 3],
+    ['card_pack_sovereign', 4],
+  ])
+  for (const { cards } of PACK_TIERS) {
+    expect(cards.map(({ grade }) => grade)).toEqual([...PACK_GRADES])
+    expect(cards.map(({ percent }) => percent)).toEqual([79, 15, 4.9, 1, 0.1])
+    // A card belongs to one tier: its price is that tier's.
+    for (const card of cards) expect(pack_card(card.item_type)).toBe(card)
+  }
+  const [linen, brass] = PACK_TIERS
+  expect(linen!.cards[4]!.stats).toEqual([
+    ['movement', 1],
+    ['action', 1],
+  ])
+  expect(rarest_card([linen!.cards[0]!.item_type, brass!.cards[3]!.item_type, 'wheat'])?.grade).toBe('legendary')
+  expect(rarest_card(['wheat'])).toBeUndefined()
 })

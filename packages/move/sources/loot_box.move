@@ -5,15 +5,15 @@
 /// of ANY item templates (pets, equipment, resources). Each row authors an exact quantity.
 /// Two-phase, and WHY (the
 /// same grind-safe shape as the crush):
-///   • `open_box` (TERMINAL `&Random`): prove it's a gacha box + its table is set, BURN one box unit,
+///   • `open_boxes` (TERMINAL `&Random`): prove it's a gacha box + its table is set, BURN one box unit,
 ///     take ONE weighted draw, and mint a SOULBOUND `BoxClaim` recording the rolled item template.
 ///     The roll lands only in a transferred key-only object + an event — an in-tx composer cannot
 ///     read it, so it can't be observed-then-aborted for a free re-roll.
-///   • `claim_loot` (TERMINAL `&Random`): present the claim + the now-known rolled template (its id
+///   • `claim_batch` (TERMINAL `&Random`): present the claim + the now-known rolled template (its id
 ///     must match the claim), MINT one and burn the claim. If the item carries stat ranges (gear)
 ///     the stats ROLL here — terminal too, so THAT roll can't be re-rolled either.
 /// The 1-of-N split exists because minting needs the TEMPLATE object and a call can't take a
-/// `vector<&ItemTemplate>` — `open_box` learns WHICH item, `claim_loot` carries that one template.
+/// `vector<&ItemTemplate>` — `open_boxes` learns WHICH item, `claim_batch` carries that one template.
 ///
 /// The loot tables are CONTENT: authored row-by-row in the seeding (`seed::add_loot_reward`,
 /// SeedCap-gated) and frozen with the rest — no live admin door post-seal.
@@ -45,7 +45,7 @@ const MAX_BOX_BATCH: u32 = 50;
 const EZeroWeight: u64 = 2904; // a pool whose total weight is zero can never roll
 const ENotBox: u64 = 2905; // the template is not a gacha box, or the item is not that box
 const ENoTable: u64 = 2906; // no loot table set for this box template
-const EClaimMismatch: u64 = 2907; // claim_loot: the passed template is not the claim's rolled item
+const EClaimMismatch: u64 = 2907; // claim_batch: claims and plans do not pair
 const EZeroAmount: u64 = 2908; // every rolled row must mint at least one item
 const EUnstackableAmount: u64 = 2909; // quantities above one require a stackable reward template
 
@@ -57,8 +57,8 @@ public struct LootRegistry has key {
   tables: Table<ID, vector<LootEntry>>,
 }
 
-/// The SOULBOUND claim minted by `open_box` (`key` only → non-transferable): records WHICH item the
-/// roll picked. `claim_loot` redeems it (mint + kiosk-lock), then burns it — the roll can't be sold.
+/// The SOULBOUND claim minted by `open_boxes` (`key` only → non-transferable): records WHICH item the
+/// roll picked. `claim_batch` redeems it (mint + kiosk-lock), then burns it — the roll can't be sold.
 public struct BoxClaim has key {
   id: UID,
   box_template: ID,
@@ -70,7 +70,7 @@ public struct BoxClaim has key {
 
 public struct LootTableSet has copy, drop { box_template: ID, rows: u64, weight_sum: u64 }
 
-/// The reveal signal: the roll picked `rolled_template` (the mint follows in `claim_loot`).
+/// The reveal signal: the roll picked `rolled_template` (the mint follows in `claim_batch`).
 public struct LootBoxesOpened has copy, drop { box_template: ID, claim_ids: vector<ID> }
 
 public struct LootBoxOpened has copy, drop { box_template: ID, rolled_template: ID, amount: u32, opener: address }
@@ -126,32 +126,16 @@ public fun clear_loot_table(
   registry::bump(cap, root, b"loot_boxes".to_string(), item_rows::template_type(box_template), ctx);
 }
 
-public(package) fun has_valid_table(registry: &LootRegistry, box_template: &ItemTemplate): bool {
+#[test_only]
+public fun has_valid_table(registry: &LootRegistry, box_template: &ItemTemplate): bool {
   let box_id = item_rows::template_id(box_template);
   registry.tables.contains(box_id) && loot_table::total_weight(registry.tables.borrow(box_id)) > 0
 }
 
-public(package) fun assert_valid_box(registry: &LootRegistry, box_template: &ItemTemplate) {
-  assert!(is_gacha_box(box_template), ENotBox);
-  assert!(has_valid_table(registry, box_template), ENoTable);
-}
-
 // ╔════════════════ [ OPEN — terminal &Random: burn, roll, mint the claim ] ══ ]
 
-/// Burn one box unit and roll its pool into a soulbound claim. Every refusal fires before the burn.
-public(package) fun open_box(
-  registry: &LootRegistry,
-  kiosk: &mut Kiosk,
-  cap: &KioskOwnerCap,
-  box_item_id: ID,
-  box_template: &ItemTemplate,
-  protected_item: &AresRPG_TransferPolicy<Item>,
-  generator: &mut RandomGenerator,
-  ctx: &mut TxContext,
-) {
-  open_boxes(registry, kiosk, cap, box_item_id, box_template, protected_item, 1, generator, ctx);
-}
-
+/// Burn `count` units of one box stack and roll each into a soulbound claim. Every refusal fires
+/// before the burn.
 public(package) fun open_boxes(
   registry: &LootRegistry,
   kiosk: &mut Kiosk,
@@ -163,17 +147,36 @@ public(package) fun open_boxes(
   generator: &mut RandomGenerator,
   ctx: &mut TxContext,
 ) {
+  let entries = pool(registry, box_template, count);
+  // the passed template must be the burned item's own
+  assert!({ let it: &Item = kiosk.borrow(cap, box_item_id); it.template() } == item_rows::template_id(box_template), ENotBox);
+  item::burn(kiosk, cap, protected_item, box_item_id, count, ctx);
+  draw(entries, box_template, count, generator, ctx);
+}
+
+/// Roll `count` claims off a box pool without a box item: the pack house sells the roll itself.
+public(package) fun roll(
+  registry: &LootRegistry, box_template: &ItemTemplate, count: u32, generator: &mut RandomGenerator, ctx: &mut TxContext,
+) {
+  draw(pool(registry, box_template, count), box_template, count, generator, ctx);
+}
+
+/// The box's pool, copied so no borrow is held across a burn.
+fun pool(registry: &LootRegistry, box_template: &ItemTemplate, count: u32): vector<LootEntry> {
   assert!(count > 0 && count <= MAX_BOX_BATCH, EBatchAmount);
   assert!(is_gacha_box(box_template), ENotBox);
   let box_tid = item_rows::template_id(box_template);
   assert!(registry.tables.contains(box_tid), ENoTable);
-  let entries = *registry.tables.borrow(box_tid); // local copy — no borrow held across the burn
-  let sum = loot_table::total_weight(&entries);
-  assert!(sum > 0, EZeroWeight);
-  // the passed template must be the burned item's own
-  assert!({ let it: &Item = kiosk.borrow(cap, box_item_id); it.template() } == box_tid, ENotBox);
-  item::burn(kiosk, cap, protected_item, box_item_id, count, ctx);
+  let entries = *registry.tables.borrow(box_tid);
+  assert!(loot_table::total_weight(&entries) > 0, EZeroWeight);
+  entries
+}
 
+fun draw(
+  entries: vector<LootEntry>, box_template: &ItemTemplate, count: u32, generator: &mut RandomGenerator, ctx: &mut TxContext,
+) {
+  let box_tid = item_rows::template_id(box_template);
+  let sum = loot_table::total_weight(&entries);
   let mut claim_ids = vector[];
   count.do!(|_| {
     let picked = loot_table::pick(&entries, generator.generate_u64_in_range(0, sum - 1));
@@ -190,24 +193,9 @@ public(package) fun open_boxes(
 
 // ╔════════════════ [ CLAIM — terminal &Random: mint the rolled item, burn claim ] ═ ]
 
-/// Redeem a claim: present the item template the roll picked and MINT one of it — ANY category. Its
-/// stats ROLL here if the template carries ranges (gear — which is why this stays terminal `&Random`,
-/// grind-safe); a pet's authored max is fixed, a resource mints plainly. `existing` merges a STACKABLE
-/// result into the player's held stack (no dust). Then burn the claim. Owner-only (the claim is soulbound).
-public(package) fun claim_loot(
-  claim: BoxClaim,
-  rolled_template: &ItemTemplate,
-  existing: Option<ID>,
-  kiosk: &mut Kiosk,
-  cap: &KioskOwnerCap,
-  item_policy: &TransferPolicy<Item>,
-  generator: &mut RandomGenerator,
-  ctx: &mut TxContext,
-) {
-  assert!(item_rows::template_id(rolled_template) == claim.rolled_template, EClaimMismatch);
-  claim_batch(vector[claim], vector[item::prepare_plan(rolled_template, existing)], kiosk, cap, item_policy, generator, ctx);
-}
-
+/// Redeem claims: each plan carries the item template its roll picked, and the item is MINTED from
+/// it — ANY category. Stats ROLL here if the template carries ranges (gear — which is why this stays
+/// terminal `&Random`, grind-safe). A plan's `existing` merges a STACKABLE result into the held stack.
 /// Every claim is consumed in one terminal call; plans are authenticated before randomness.
 public(package) fun claim_batch(
   mut claims: vector<BoxClaim>, mut plans: vector<PM>, kiosk: &mut Kiosk, cap: &KioskOwnerCap,

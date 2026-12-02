@@ -286,22 +286,19 @@ const SEPTEMBER_LAST: u64 = 1_790_812_799_999;
 const OCTOBER: u64 = 1_790_812_800_000;
 const NOVEMBER: u64 = 1_793_491_200_000;
 
-async fn total(conn: &mut MultiplexedConnection, metric: &str, address: u8) -> Option<String> {
+/// One address's total on the monthly board `metric`, or on another `metric:period` board.
+async fn total(conn: &mut MultiplexedConnection, board: &str, address: u8) -> Option<String> {
+    let board = if board.contains(':') {
+        board.to_string()
+    } else {
+        format!("{board}:month")
+    };
     redis::cmd("HGET")
-        .arg(format!("leaderboards:{metric}:totals"))
+        .arg(format!("leaderboards:{board}:totals"))
         .arg(addr(address).hex())
         .query_async(conn)
         .await
         .unwrap()
-}
-
-fn dungeon(fight: u8) -> Contribution {
-    Contribution {
-        metric: Metric::Dungeons,
-        address: addr(2),
-        amount: 1,
-        dungeon_fight: Some(id(fight)),
-    }
 }
 
 #[tokio::test]
@@ -339,7 +336,7 @@ async fn leaderboards_recover_partial_exec_and_monthly_reset() {
     assert_eq!(total(&mut conn, "xp", 7).await.as_deref(), Some("61500"));
 
     // Redis executes HSET even when a later ZADD fails: real EXEC partial success.
-    let rank_key = "leaderboards:xp:rank";
+    let rank_key = "leaderboards:xp:month:rank";
     let _: () = redis::cmd("DEL")
         .arg(rank_key)
         .query_async(&mut conn)
@@ -395,71 +392,49 @@ async fn leaderboards_recover_partial_exec_and_monthly_reset() {
         .unwrap();
     assert_eq!(total(&mut conn, "xp", 2).await.as_deref(), Some("30"));
 
-    // A monthly reset and a full rebuild produce identical rankings; dungeon completions
-    // count once per fight and address, even across the reset.
+    // A month change erases the monthly rankings and keeps the all-time ones.
     let (_first, mut a) = redis_process().await;
-    let (_second, mut b) = redis_process().await;
-    for conn in [&mut a, &mut b] {
-        store::commit(conn, 1, SEPTEMBER, &[]).await.unwrap();
-        let september = [
-            dungeon(3),
-            dungeon(3),
-            Contribution::new(Metric::Marketplace, addr(2), u64::MAX),
-        ];
-        store::commit(conn, 2, SEPTEMBER_LAST, &september)
-            .await
-            .unwrap();
-        assert_eq!(total(conn, "dungeons", 2).await.as_deref(), Some("1"));
-        let october = Meta {
-            checkpoint: 3,
-            timestamp_ms: OCTOBER,
-            reset_at_ms: NOVEMBER,
-        };
-        let facts = [
-            dungeon(3),
-            dungeon(4),
-            Contribution::new(Metric::Marketplace, addr(2), 1),
-        ];
-        let prepared = store::prepare(conn, october, &facts, true).await.unwrap();
-        store::apply(conn, &prepared).await.unwrap();
-        // A lost acknowledgement during reset replays the same clear and absolute replacements.
-        set(
-            conn,
-            PENDING_KEY,
-            &serde_json::to_string(&prepared).unwrap(),
-        )
-        .await;
-        store::commit(conn, 2, SEPTEMBER_LAST, &[dungeon(3)])
-            .await
-            .unwrap();
-        store::commit(conn, 3, OCTOBER, &[dungeon(4)])
-            .await
-            .unwrap();
-        assert_eq!(total(conn, "dungeons", 2).await.as_deref(), Some("1"));
-        assert_eq!(total(conn, "marketplace", 2).await.as_deref(), Some("1"));
-        let keys = store::ranking_keys(conn).await.unwrap();
-        assert_eq!(keys.len(), 4);
-        assert!(keys.iter().all(|key| key.split(':').count() == 3));
-    }
-    for metric in ["dungeons", "marketplace"] {
-        let key = format!("leaderboards:{metric}:rank");
-        let range = |conn: &mut MultiplexedConnection| {
-            let mut conn = conn.clone();
-            let key = key.clone();
-            async move {
-                redis::cmd("ZRANGE")
-                    .arg(&key)
-                    .arg(0)
-                    .arg(-1)
-                    .query_async::<Vec<String>>(&mut conn)
-                    .await
-                    .unwrap()
-            }
-        };
-        assert_eq!(range(&mut a).await, range(&mut b).await);
-    }
+    let sale = |amount| Contribution::new(Metric::Marketplace, addr(2), amount);
+    store::commit(&mut a, 1, SEPTEMBER, &[]).await.unwrap();
+    store::commit(&mut a, 2, SEPTEMBER_LAST, &[sale(u64::MAX)])
+        .await
+        .unwrap();
+    let october = Meta {
+        checkpoint: 3,
+        timestamp_ms: OCTOBER,
+        reset_at_ms: NOVEMBER,
+    };
+    let prepared = store::prepare(&mut a, october, &[sale(1)], true)
+        .await
+        .unwrap();
+    store::apply(&mut a, &prepared).await.unwrap();
+    // A lost acknowledgement during reset replays the same clear and absolute replacements.
+    set(
+        &mut a,
+        PENDING_KEY,
+        &serde_json::to_string(&prepared).unwrap(),
+    )
+    .await;
+    store::commit(&mut a, 2, SEPTEMBER_LAST, &[sale(7)])
+        .await
+        .unwrap();
+    store::commit(&mut a, 3, OCTOBER, &[sale(1)]).await.unwrap();
+    let ever = (u64::MAX as u128 + 1).to_string();
+    assert_eq!(total(&mut a, "marketplace", 2).await.as_deref(), Some("1"));
+    assert_eq!(
+        total(&mut a, "marketplace:all", 2).await,
+        Some(ever.clone())
+    );
+    assert_eq!(store::ranking_keys(&mut a).await.unwrap().len(), 4);
     store::commit(&mut a, 4, NOVEMBER, &[]).await.unwrap();
-    assert!(store::ranking_keys(&mut a).await.unwrap().is_empty());
+    assert_eq!(
+        store::ranking_keys(&mut a).await.unwrap(),
+        [
+            "leaderboards:marketplace:all:rank",
+            "leaderboards:marketplace:all:totals"
+        ]
+    );
+    assert_eq!(total(&mut a, "marketplace:all", 2).await, Some(ever));
 
     // Obsolete ranking tables go when the current month initializes.
     let (_third, mut c) = redis_process().await;

@@ -7,6 +7,8 @@
 // body. `?holder` connects an external holder wallet; `?gifts=<n>` gives the account n waiting giftcards, one per
 // reward; `?agent=none|unreachable` is what the owner check answers (a verified bot by default); `?slow_transfer` makes
 // each transfer step take two seconds and succeed, else the bot's transfer hands answer with nothing pending.
+// The card pack house holds `?pot=<KARES>` (10M by default); `?packs=closed` leaves it uncreated. A pack purchase
+// rolls its tier's cards in turn, and a sold card leaves the bag.
 import type { CharacterRow, ItemRow, ListingRow } from '@aresrpg/protocol'
 import { createRoot } from 'react-dom/client'
 
@@ -46,8 +48,16 @@ const inventory: readonly ItemRow[] = [
   row('scroll_of_oblivion', '0xscroll'),
   ...['0xsword_a', '0xsword_b'].map((id) => row('gravebrand', id)),
   row('corbac', '0xpet'),
+  row('card_linen_red_ant', '0xcard_common'),
+  row('card_brass_royal_fuwa', '0xcard_secret'),
 ]
-const hero = (id: string, name: string, classe: string, level: number): CharacterRow => ({
+const hero = (
+  id: string,
+  name: string,
+  classe: string,
+  level: number,
+  equipment: CharacterRow['equipment'] = []
+): CharacterRow => ({
   id,
   name,
   classe,
@@ -68,7 +78,7 @@ const hero = (id: string, name: string, classe: string, level: number): Characte
   available_spell_points: 0,
   jobs: {},
   kiosk: KIOSK,
-  equipment: [],
+  equipment,
   custody: 'kiosk',
 })
 const own_listings: readonly ListingRow[] = [
@@ -112,6 +122,87 @@ const hand = (sender: string) => ({
   }),
 })
 
+// The card pack house: every tier and card priced from the tier's price, as the treasury sets them.
+const KARES = 1_000_000_000n
+// A deployment with no content pins has no template ids: the fixture then keys the house by item type.
+const template_of = (item_type: string): string =>
+  [...rolled_item_types()].find(([, type]) => type === item_type)?.[0] ?? item_type
+const PACK_PRICES = { linen: 25_000n, brass: 100_000n, gilded: 500_000n, sovereign: 1_000_000n }
+const CARD_BPS = {
+  red_ant: 8_000n,
+  crowani: 10_000n,
+  golden_lorito: 20_000n,
+  araknomath: 50_000n,
+  royal_fuwa: 200_000n,
+}
+const pack_house = {
+  id: '0xhouse',
+  treasury: OWNER,
+  treasury_bps: 100,
+  burn_bps: 100,
+  pot: BigInt(search.get('pot') ?? 10_000_000) * KARES,
+  packs: new Map(Object.entries(PACK_PRICES).map(([tier, price]) => [template_of(`card_pack_${tier}`), price * KARES])),
+  cards: new Map(
+    Object.entries(PACK_PRICES).flatMap(([tier, price]) =>
+      Object.entries(CARD_BPS).map(([card, bps]) => [
+        template_of(`card_${tier}_${card}`),
+        (price * KARES * bps) / 10_000n,
+      ])
+    )
+  ),
+}
+const pulls = { count: 0 }
+// The recent pulls, as the server pushes them to the section's observation; `?pulls=none` has none.
+const opened: { rows: readonly object[] } = { rows: [] }
+const push_pulls = (): void => {
+  const { observation } = read_app_state().marketplace
+  if (observation?.kind === 'openings') packet({ type: 'packet/box_openings', observation, openings: opened.rows })
+}
+const pulled = (tier: string, card: string, opener: string, at: number) => ({
+  id: `${at}:0:0`,
+  box_template: template_of(`card_pack_${tier}`),
+  rolled_template: template_of(`card_${tier}_${card}`),
+  amount: 1,
+  opener,
+  ts_ms: Date.now() - at,
+})
+const fake_packs = {
+  buy_packs: async ({ tier_item_type, count }: Readonly<{ tier_item_type: string; count: number }>) => {
+    await wait()
+    const tier = tier_item_type.replace('card_pack_', '')
+    const rolled = Array.from({ length: count }, () => Object.keys(CARD_BPS)[pulls.count++ % 5]!)
+    const cards = rolled.map((card, index) => row(`card_${tier}_${card}`, `0xpull_${pulls.count}_${index}`))
+    // The claimer is off in this fixture: the cards land and the claims settle after a moment, as it would do.
+    opened.rows = [
+      ...cards.map(({ item_type }, index) =>
+        pulled(tier, item_type.replace(`card_${tier}_`, ''), OWNER, pulls.count * 100 + index)
+      ),
+      ...opened.rows,
+    ]
+    setTimeout(() => {
+      push_pulls()
+      packet({ type: 'packet/inventory', items: [...read_app_state().session.inventory, ...cards] })
+      dispatch_app({ type: 'inventory/claims_settled', claim_ids: cards.map(({ id }) => `${id}_claim`) })
+    }, 1_500)
+    return {
+      digest: '0xbuy',
+      rolls: cards.map(({ id, item_type }) => ({
+        claim_id: `${id}_claim`,
+        rolled_template: template_of(item_type),
+        amount: 1,
+      })),
+    }
+  },
+  sell_card: async ({ item_id }: Readonly<{ item_id: string }>) => {
+    await wait()
+    // The house refuses a card it cannot pay for, as the chain does.
+    const sold = read_app_state().session.inventory.find(({ id }) => id === item_id)!
+    if ((pack_house.cards.get(template_of(sold.item_type)) ?? 0n) > pack_house.pot) throw new Error('pack_pot_short')
+    packet({ type: 'packet/inventory', items: read_app_state().session.inventory.filter(({ id }) => id !== item_id) })
+    return { digest: `0xsold_${item_id}` }
+  },
+}
+
 dispatch_app({ type: 'auth/connecting' })
 dispatch_app({
   type: 'auth/connected',
@@ -124,6 +215,14 @@ dispatch_app({
     read_item: async () => {
       throw new Error('The portfolio reads its indexed rows')
     },
+    kares: {
+      snapshot: async () => ({
+        kares_balance: 4_200_000n * KARES,
+        sui_balance: 12_500_000_000n,
+        pack_house: search.get('packs') === 'closed' ? null : pack_house,
+      }),
+    },
+    packs: fake_packs,
     marketplace: {
       list: async (
         asset: Readonly<{ id: string; price_mist: bigint; amount?: number; merge_sources?: readonly string[] }>
@@ -147,7 +246,14 @@ const packet = (body: object) => dispatch_app({ type: 'server/packet', packet: b
 packet({ type: 'packet/connection_accepted', stage: 'signed', address: OWNER })
 packet({
   type: 'packet/characters',
-  characters: [hero('0xhero_a', 'Nox', 'senshi', 42), hero('0xhero_b', 'Ivy', 'yajin', 7)],
+  characters: [
+    // Nox wears two items: each opens its sheet from the hero card.
+    hero('0xhero_a', 'Nox', 'senshi', 42, [
+      { ...row('gravebrand', '0xworn_sword'), slot: 'weapon' },
+      { ...row('corbac', '0xworn_pet'), slot: 'pet' },
+    ]),
+    hero('0xhero_b', 'Ivy', 'yajin', 7),
+  ],
 })
 packet({ type: 'packet/inventory', items: inventory })
 packet({ type: 'packet/listings', listings: own_listings, kiosk_versions: { [KIOSK]: '7' } })
@@ -277,3 +383,11 @@ dispatch_app({
   location: { pathname: `/${search.get('page') ?? 'portfolio'}`, search: '', hash: location.hash },
 })
 createRoot(document.getElementById('root')!).render(<SiteShell />)
+
+if (search.get('pulls') !== 'none')
+  opened.rows = [
+    pulled('sovereign', 'royal_fuwa', `0x${'c3'.repeat(32)}`, 3),
+    pulled('linen', 'red_ant', BOT, 2),
+    pulled('brass', 'crowani', `0x${'d4'.repeat(32)}`, 1),
+  ]
+setInterval(push_pulls, 1_000)

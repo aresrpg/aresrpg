@@ -9,7 +9,7 @@ import { settled_market_receipts } from './market_recovery.ts'
 import { settled_fight_replays } from './fight_runtime.ts'
 import { run_key, run_keys } from './run_ref.ts'
 import type { BehaviorRun } from './behavior_script.ts'
-import { charge_run } from './behavior_tally.ts'
+import { charge_run, tally_command } from './behavior_tally.ts'
 import { assert_lease, type Command, type Envelope, type Lane } from './control.ts'
 import { assert_live_grant, type Bot, type BotConfig, type Grant } from './model.ts'
 import type { ControlStore, ControlTransaction } from './store.ts'
@@ -167,18 +167,20 @@ const settle_envelope = async (
       receipt: JSON.parse(as_json(receipt)),
       result: { digest, gas_mist: String(net_gas), success: outcome.status === 'completed' },
     })
-    await charge_signer(tx, command, net_gas)
+    await charge_signer(tx, { ...command, receipt }, net_gas, outcome.status === 'completed')
     const settled = settled_lane(lane, command, receipt, outcome.status === 'completed')
     await tx.put(lane_key, { ...settled, fees_mist: String(BigInt(lane.fees_mist ?? 0) + net_gas) })
   })
 
-/** The fee of a settled receipt is charged once, here, to the run that signed it: a failed execution
- * paid gas too. A tree accepted since then is another run and starts its own tally. */
-const charge_signer = async (tx: ControlTransaction, command: Command, net_gas: bigint) => {
+/** A settled receipt is folded into the run that signed it once, here: its fee, which a failed execution
+ * paid too, and what a completed one gave. A tree accepted since then is another run with its own tally. */
+const charge_signer = async (tx: ControlTransaction, command: Command, net_gas: bigint, completed: boolean) => {
   if (!command.run_id) return
   const key = run_key(command.run_id)
   const run = await tx.get<BehaviorRun>(key)
-  if (run && run.revision === command.behavior_binding?.revision) await tx.put(key, charge_run(run, net_gas))
+  if (!run || run.revision !== command.behavior_binding?.revision) return
+  const charged = charge_run(run, net_gas)
+  await tx.put(key, completed ? tally_command(charged, command) : charged)
 }
 
 const settled_with = (command: Command | null, digest: string) =>

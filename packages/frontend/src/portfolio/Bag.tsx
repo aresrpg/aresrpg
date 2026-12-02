@@ -99,15 +99,7 @@ export const Bag = ({
         waiting
       )}
       {cell && (
-        <ItemWindow
-          copy={copy}
-          cell={cell}
-          items={items}
-          on_bot={on_bot}
-          kiosk={kiosk}
-          sale={sale}
-          close={() => open(null)}
-        />
+        <ItemWindow copy={copy} item={cell.item} bag={{ cell, items, on_bot, kiosk, sale }} close={() => open(null)} />
       )}
     </div>
   )

@@ -8,9 +8,24 @@ export const MARKET_OFFERS_PER_GROUP = 3
 export type MarketQuery =
   | Readonly<{ kind: 'offers'; category: ItemCategory; item_type: string; cursor?: string }>
   | Readonly<{ kind: 'characters'; cursor?: string; classe?: string; min_level?: number; max_level?: number }>
+/** The latest openings of some loot boxes, named by box template: what each one rolled, for whom and when. */
+export type BoxOpeningsQuery = Readonly<{ kind: 'openings'; boxes: readonly string[] }>
+/** How many box templates one observation may name. */
+export const BOX_OPENINGS_BOXES = 8
+/** How many openings one observation receives, newest first. */
+export const BOX_OPENINGS_ROWS = 20
+export type BoxOpeningRow = Readonly<{
+  id: string
+  box_template: string
+  rolled_template: string
+  amount: number
+  opener: string
+  ts_ms: number
+}>
 /** One open market surface. Every observation receives the listed types; a query also receives its
  *  page. `types` is a surface that reads the listed types alone. */
-export type MarketObservation = (MarketQuery | Readonly<{ kind: 'types' }>) & Readonly<{ request: number }>
+export type MarketObservation = (MarketQuery | BoxOpeningsQuery | Readonly<{ kind: 'types' }>) &
+  Readonly<{ request: number }>
 /** One listed type at a glance. `lots` maps each paid standard lot size to the cheapest public asking
  *  price of a lot of that size, in total mist; `units` counts every publicly listed unit; `change_bps`
  *  is the last full UTC day's average unit sale price against the day before, in basis points, null
@@ -46,10 +61,22 @@ const parse_offers = (row: Readonly<Record<string, unknown>>): MarketQuery => {
   if (typeof row.category !== 'string' || !is_item_category(row.category)) throw new Error('invalid market category')
   return { kind: 'offers', category: row.category, item_type, cursor: optional_text(row.cursor, 4096) }
 }
-type Parsed = MarketQuery | Readonly<{ kind: 'types' }>
+const parse_openings = (row: Readonly<Record<string, unknown>>): BoxOpeningsQuery => {
+  const { boxes } = row
+  if (
+    !Array.isArray(boxes) ||
+    boxes.length < 1 ||
+    boxes.length > BOX_OPENINGS_BOXES ||
+    !boxes.every((box) => typeof box === 'string' && /^0x[0-9a-f]{64}$/.test(box))
+  )
+    throw new Error('invalid box templates')
+  return { kind: 'openings', boxes: [...new Set(boxes as string[])] }
+}
+type Parsed = MarketQuery | BoxOpeningsQuery | Readonly<{ kind: 'types' }>
 const PARSERS = Object.freeze<Record<string, (row: Readonly<Record<string, unknown>>) => Parsed>>({
   types: () => ({ kind: 'types' }),
   offers: parse_offers,
+  openings: parse_openings,
   characters: (row) => ({
     kind: 'characters',
     cursor: optional_text(row.cursor, 4096),

@@ -46,6 +46,7 @@ public fun claimable<Token>(pool: &CommunityPool<Token>, clock: &Clock): u64 {
 }
 
 public fun remaining<Token>(pool: &CommunityPool<Token>): u64 { pool.remaining.value() }
+public fun treasury<Token>(pool: &CommunityPool<Token>): address { pool.treasury }
 
 #[test_only]
 public fun destroy_for_testing<Token>(pool: CommunityPool<Token>) {

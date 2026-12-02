@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available
 // © 2026 Sceat — All rights reserved. See LICENSE.
 
-import { LEADERBOARD_METRICS } from '@aresrpg/immutable/leaderboards'
-export { LEADERBOARD_METRICS } from '@aresrpg/immutable/leaderboards'
+import { LEADERBOARD_METRICS, LEADERBOARD_PERIODS } from '@aresrpg/immutable/leaderboards'
+export { LEADERBOARD_METRICS, LEADERBOARD_PERIODS } from '@aresrpg/immutable/leaderboards'
 export const LEADERBOARD_LIMIT = 100
 export type LeaderboardMetric = (typeof LEADERBOARD_METRICS)[number]
-export type LeaderboardObservation = Readonly<{ metric: LeaderboardMetric; id: number }>
+export type LeaderboardPeriod = (typeof LEADERBOARD_PERIODS)[number]
+export type Leaderboard = Readonly<{ metric: LeaderboardMetric; period: LeaderboardPeriod }>
+export type LeaderboardObservation = Readonly<Leaderboard & { id: number }>
 export type LeaderboardEntry = Readonly<{
   address: string
   name: string | null
@@ -29,10 +31,11 @@ const nonnegative_integer = (value: unknown): value is number => Number.isSafeIn
 export const parse_leaderboard_observation = (value: unknown): LeaderboardObservation | null => {
   if (value === null) return null
   if (!value || typeof value !== 'object') throw new Error('invalid leaderboard observation')
-  if (Object.keys(value).some((key) => !['metric', 'id'].includes(key)))
+  if (Object.keys(value).some((key) => !['metric', 'period', 'id'].includes(key)))
     throw new Error('invalid leaderboard observation')
-  const { metric, id } = value as Record<string, unknown>
+  const { metric, period, id } = value as Record<string, unknown>
   if (!LEADERBOARD_METRICS.includes(metric as LeaderboardMetric)) throw new Error('invalid leaderboard metric')
+  if (!LEADERBOARD_PERIODS.includes(period as LeaderboardPeriod)) throw new Error('invalid leaderboard period')
   if (!nonnegative_integer(id)) throw new Error('invalid leaderboard request id')
-  return { metric: metric as LeaderboardMetric, id: id as number }
+  return { metric: metric as LeaderboardMetric, period: period as LeaderboardPeriod, id: id as number }
 }

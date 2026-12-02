@@ -42,8 +42,10 @@ const wallet_fees = (lane: Lane | null) => lane?.fees_mist ?? '0'
  * The owner's clients follow a hosted wallet from its own game socket, and from nowhere else. Its
  * status (wallet state and fees, runs with theirs, direct command, readiness) is sent when it differs
  * from the last one sent, and always to a new socket baseline or an owner who started watching; never on
- * a cadence. A run that ended by itself is in it with its reason until its hero starts again, so an owner
- * who watches later is told too. The
+ * a cadence. A status that no owner received is the last one sent: the server says so, and the bot shares
+ * again when an owner asks or its readiness changes, so an unwatched wallet sends nothing as it plays. A run
+ * that ended by itself is in it with its reason until its hero starts again, so an owner who watches later
+ * is told too. The
  * game server relays it and keeps nothing. A pass of the signing queue is what moves a run or a command,
  * so the runtime shares after each pass. A stop or a pause may be written by another process: the
  * runtime also shares at its lease heartbeat, which is when this process reads the wallet again.
@@ -59,8 +61,13 @@ export const create_status_sharer = (
 ) => {
   let shared = ''
   let seen_ready = false
+  // A status that left is presumed read until the server answers that nobody received that very one.
+  // `unheard` is then its stamp, and nothing is read or sent until an owner asks or readiness changes.
+  let sent_at: number | null = null
+  let unheard = false
   let last: Promise<void> = Promise.resolve()
   const read_and_send = async (always: boolean) => {
+    if (unheard && !always) return
     // The stamp is taken before the reads, so a status never claims to be newer than what it holds.
     const sampled_at = monotonic_now()
     const [lane, current] = await Promise.all([store.read<Lane>(lane_key_for(bot)), store.read<Bot>(`bot:${bot.id}`)])
@@ -72,7 +79,9 @@ export const create_status_sharer = (
     const fingerprint = JSON.stringify(status)
     if (!always && fingerprint === shared) return
     // A status that did not leave is not shared: the next one is sent whatever it holds.
-    shared = (await send({ type: 'packet/agent_status', status: { ...status, sampled_at } })) ? fingerprint : ''
+    const sent = await send({ type: 'packet/agent_status', status: { ...status, sampled_at } })
+    shared = sent ? fingerprint : ''
+    if (sent) [sent_at, unheard] = [sampled_at, false]
   }
   /** One share at a time: two overlapping reads could otherwise send the older status last. */
   const share = (always = false): Promise<void> => {
@@ -85,8 +94,10 @@ export const create_status_sharer = (
   return {
     share,
     /** After each packet of the bot's socket: a watching owner is answered, a readiness change is told. */
-    observed: async (packet?: Pick<ServerPacket, 'type'> | null) => {
+    observed: async (packet?: ServerPacket | null) => {
       if (packet?.type === 'packet/agent_status_wanted') return share(true)
+      // Only the answer to the last status that left quiets the bot: a late one names an older stamp.
+      if (packet?.type === 'packet/agent_status_unwatched') return void (unheard ||= packet.sampled_at === sent_at)
       if (ready() === seen_ready) return
       seen_ready = ready()
       // A readiness change is a new baseline, often on a new socket: it is told even when nothing else moved.

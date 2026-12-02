@@ -12,7 +12,14 @@ use crate::analytics::{bucket_month, DAY_MS};
 use crate::leaderboards::{Contribution, Metric, CHANNEL, META_KEY};
 
 pub(crate) const PENDING_KEY: &str = "leaderboards:pending";
-const DUNGEONS_KEY: &str = "leaderboards:dungeons";
+/// Every contribution counts in both periods; only the month is erased at its end.
+pub(crate) const MONTH: &str = "month";
+pub(crate) const ALL: &str = "all";
+
+/// Whether a `leaderboards:<metric>:<period>[:rank|:totals]` key is an all-time one.
+fn all_time(key: &str) -> bool {
+    key.split(':').nth(2) == Some(ALL)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Meta {
@@ -39,7 +46,6 @@ pub(crate) struct Prepared {
     updates: Vec<Update>,
     #[serde(default)]
     removals: Vec<String>,
-    dungeons: Vec<String>,
     changed: bool,
 }
 
@@ -82,23 +88,15 @@ pub(crate) async fn ranking_keys(conn: &mut MultiplexedConnection) -> Result<Vec
 
 type Totals = BTreeMap<(Metric, String), u128>;
 
-fn aggregate(facts: &[Contribution], credited: &BTreeSet<String>) -> Result<(Totals, Vec<String>)> {
+fn aggregate(facts: &[Contribution]) -> Result<Totals> {
     let mut totals = Totals::new();
-    let mut dungeons = BTreeSet::new();
     for fact in facts.iter().filter(|fact| fact.amount > 0) {
-        let address = fact.address.hex();
-        if let Some(fight) = fact.dungeon_fight {
-            let key = format!("{}:{address}", fight.hex());
-            if credited.contains(&key) || !dungeons.insert(key) {
-                continue;
-            }
-        }
-        let total = totals.entry((fact.metric, address)).or_default();
+        let total = totals.entry((fact.metric, fact.address.hex())).or_default();
         *total = total
             .checked_add(fact.amount as u128)
             .context("leaderboard contribution overflow")?;
     }
-    Ok((totals, dungeons.into_iter().collect()))
+    Ok(totals)
 }
 
 async fn read_json<T: serde::de::DeserializeOwned>(
@@ -117,49 +115,44 @@ pub(crate) async fn prepare(
     facts: &[Contribution],
     rolled: bool,
 ) -> Result<Prepared> {
-    let candidates: Vec<String> = facts
-        .iter()
-        .filter_map(|fact| {
-            fact.dungeon_fight
-                .map(|fight| format!("{}:{}", fight.hex(), fact.address.hex()))
-        })
-        .collect();
-    let mut credited = BTreeSet::new();
-    if !candidates.is_empty() {
-        let present: Vec<bool> = redis::cmd("SMISMEMBER")
-            .arg(DUNGEONS_KEY)
-            .arg(&candidates)
-            .query_async(conn)
-            .await?;
-        credited.extend(
-            candidates
-                .into_iter()
-                .zip(present)
-                .filter_map(|(key, present)| present.then_some(key)),
-        );
-    }
-    let (totals, dungeons) = aggregate(facts, &credited)?;
-    let removals = if rolled {
-        ranking_keys(conn).await?
+    // A month change erases every ranking but the all-time ones.
+    let removals: Vec<String> = if rolled {
+        ranking_keys(conn)
+            .await?
+            .into_iter()
+            .filter(|key| !all_time(key))
+            .collect()
     } else {
         vec![]
     };
     let mut reads = redis::pipe();
-    let keys: Vec<_> = totals
+    let keys: Vec<_> = aggregate(facts)?
         .into_iter()
-        .map(|((metric, address), amount)| {
-            let key = format!("leaderboards:{}", metric.key());
-            reads.cmd("HGET").arg(format!("{key}:totals")).arg(&address);
-            (key, address, amount)
+        .flat_map(|((metric, address), amount)| {
+            [MONTH, ALL].map(|period| {
+                (
+                    format!("leaderboards:{}:{period}", metric.key()),
+                    address.clone(),
+                    amount,
+                )
+            })
+        })
+        .inspect(|(key, address, _)| {
+            reads.cmd("HGET").arg(format!("{key}:totals")).arg(address);
         })
         .collect();
-    let previous: Vec<Option<String>> = if rolled || keys.is_empty() {
-        vec![None; keys.len()]
+    let stored: Vec<Option<String>> = if keys.is_empty() {
+        vec![]
     } else {
         reads.query_async(conn).await?
     };
+    let erased = |key: &str| rolled && !all_time(key);
+    let previous = keys
+        .iter()
+        .zip(stored)
+        .map(|((key, ..), stored)| stored.filter(|_| !erased(key)));
     let mut updates = Vec::new();
-    for ((key, address, amount), previous) in keys.into_iter().zip(previous) {
+    for ((key, address, amount), previous) in keys.iter().cloned().zip(previous) {
         let previous = previous.unwrap_or_else(|| "0".to_string());
         let total = previous
             .parse::<u128>()?
@@ -177,7 +170,6 @@ pub(crate) async fn prepare(
         meta,
         updates,
         removals,
-        dungeons,
         changed,
     })
 }
@@ -208,17 +200,7 @@ pub(crate) async fn apply(conn: &mut MultiplexedConnection, prepared: &Prepared)
             .arg(rank_member(update.total.parse()?, &update.address))
             .ignore();
     }
-    if !prepared.dungeons.is_empty() {
-        writes
-            .cmd("SADD")
-            .arg(DUNGEONS_KEY)
-            .arg(&prepared.dungeons)
-            .ignore();
-    }
-    if !prepared.removals.is_empty()
-        || !prepared.updates.is_empty()
-        || !prepared.dungeons.is_empty()
-    {
+    if !prepared.removals.is_empty() || !prepared.updates.is_empty() {
         let _: () = writes.query_async(conn).await?;
     }
     // Only acknowledged data may advance the marker. A lost response leaves the absolute

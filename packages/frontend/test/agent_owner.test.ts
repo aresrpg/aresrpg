@@ -21,6 +21,7 @@ import {
 import { execute_agent_transfer } from '../src/agents/agent_transaction.ts'
 import { character_send_current, character_send_eligible } from '../src/agents/character_send.ts'
 import { owner_answer, owner_checkable, owner_connected, owner_reachable } from '../src/agents/owner_state.ts'
+import { fought_zones, run_totals } from '../src/agents/totals.ts'
 import type { AuthSession } from '../src/auth.ts'
 import { SITE_MODULES } from '../src/site_modules.ts'
 
@@ -281,4 +282,42 @@ test('a hero is sent to the agent only while the wallet, the persistent target a
   })
   expect(await Promise.all(attempts)).toEqual(changes.map(() => 'refused'))
   expect(confirmations).toEqual([])
+})
+
+test("a run's totals: the bot's counts, and an experience gain derived from the hero's own row", () => {
+  const hero = { experience: '1500', jobs: { TAILOR: '120', MINER: '40' } }
+  const told = { id: 'run', character_id: 'hero', status: 'active' }
+  const run = {
+    ...told,
+    fees_mist: '-42',
+    start: { experience: '1000', jobs: { TAILOR: '20' } },
+    items: { fuwa_horn: 2, rabbit_pelt: 9 },
+    won: { fuwa__white: 3, bramble: 5 },
+    lost: 1,
+    zones: { 'nauvis:28:44': 4, 'other:1:1': 2 },
+  }
+  const totals = run_totals(hero, run)
+  expect([totals.experience, totals.fees_mist, totals.lost]).toEqual([500n, -42n, 1])
+  expect(totals.items).toEqual([
+    ['rabbit_pelt', 9],
+    ['fuwa_horn', 2],
+  ])
+  expect(totals.won[0]).toEqual(['bramble', 5])
+  // A job the run first met at zero counts from zero; a job that did not move is not listed.
+  expect(totals.jobs.map(({ job, gained }) => [job, gained])).toEqual([
+    ['TAILOR', 100n],
+    ['MINER', 40n],
+  ])
+  // A run that has told no totals yet gained nothing: the hero's whole experience is never read as a gain.
+  expect(run_totals(hero, told)).toMatchObject({
+    experience: 0n,
+    jobs: [],
+    items: [],
+    won: [],
+    lost: 0,
+    fees_mist: null,
+  })
+  // An experience that went down since the start (a row read out of order) is never a negative gain.
+  expect(run_totals({ ...hero, experience: '900' }, run).experience).toBe(0n)
+  expect([...fought_zones(run, 'nauvis')]).toEqual([['28:44', 4]])
 })

@@ -466,6 +466,7 @@ export const execute_gameplay = ({
       ...actions.fight,
       ...actions.character,
       ...actions.marketplace,
+      ...actions.packs,
       dungeon: actions.dungeon,
       kolizeum: actions.kolizeum,
       tournament: actions.tournament,

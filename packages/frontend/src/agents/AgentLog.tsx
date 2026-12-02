@@ -3,7 +3,7 @@
 // The AI page's terminal: one translucent pane over the page's ground. Its top bar holds the agent's state and the
 // heroes; its transcript shows, under the run each belongs to, what this open page saw the agent do; its last line
 // is what the shown hero does now. It only shows: there is nothing to type.
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { Button, SegmentedControl } from '@aresrpg/ui'
 import { ArrowDown, ChevronRight, CircleAlert, Hourglass, Lock, type LucideIcon } from 'lucide-react'
 import type { AgentStatus, CharacterRow } from '@aresrpg/protocol'
@@ -37,6 +37,11 @@ import {
 import type { AgentInventoryView } from './inventory_state.ts'
 import './agent_log.css'
 
+/** The map paints the game's own terrain, so it loads with the engine on demand: the site's pages load no game code. */
+const AgentMap = lazy(() => import('./AgentMap.tsx'))
+/** The totals name monsters from the monster table, which the site's pages do not load either. */
+const AgentTotals = lazy(() => import('./AgentTotals.tsx'))
+
 type Observed = Readonly<{ before: ObservedHeroes; after: ObservedHeroes; at: number }>
 type Account = Readonly<Pick<AgentInventoryView, 'phase' | 'characters' | 'status'>>
 const NO_LOGS: HeroLogs = Object.freeze({})
@@ -59,6 +64,10 @@ const useHeroLogs = (): HeroLogs => {
   )
   return logs
 }
+
+/** The run the bot tells for a hero: the one it plays, or the one that ended by itself and is still told. */
+const hero_run = (status: AgentStatus | null, hero: string) =>
+  status?.runs.find(({ character_id }) => character_id === hero)
 
 /** The hero the log shows: the one picked while the account still holds it, else the first. */
 const shown_hero = (heroes: readonly CharacterRow[], picked: string | null): CharacterRow | null =>
@@ -319,7 +328,7 @@ const HeroTranscript = ({
   const now = current_text(copy, hero, status && hero_activity(status, hero.id))
   const { box, away, follow, jump } = usePinnedScroll(`${lines.length}:${now?.action}:${now?.result}`)
   return (
-    <div className="agent-transcript relative min-h-0 flex-1">
+    <div className="agent-transcript relative h-[clamp(200px,34dvh,380px)] min-h-0">
       <div
         ref={box}
         onScroll={follow}
@@ -387,8 +396,24 @@ export const AgentLog = ({ copy }: Readonly<{ copy: AppCopy }>) => {
   const [picked, pick] = useState<string | null>(null)
   const hero = shown_hero(account.characters, picked)
   return (
-    <section className="agent-glass flex h-[clamp(440px,70dvh,1040px)] min-w-0 flex-col overflow-hidden rounded-[7px] font-mono text-[13px] leading-[1.6]">
+    <section className="agent-glass flex min-w-0 flex-col overflow-hidden rounded-[7px] font-mono text-[13px] leading-[1.6]">
       <TopBar copy={copy} account={account} hero={hero} pick={pick} />
+      {hero && (
+        <Suspense fallback={<div className="agent-map aui-skeleton h-[clamp(240px,40dvh,480px)]" aria-hidden="true" />}>
+          <AgentMap
+            key={hero.id}
+            copy={copy}
+            hero={hero}
+            heroes={account.characters}
+            run={hero_run(account.status, hero.id)}
+          />
+        </Suspense>
+      )}
+      {hero && hero_run(account.status, hero.id) && (
+        <Suspense fallback={null}>
+          <AgentTotals copy={copy} hero={hero} run={hero_run(account.status, hero.id)!} />
+        </Suspense>
+      )}
       {hero ? (
         <HeroTranscript
           key={hero.id}

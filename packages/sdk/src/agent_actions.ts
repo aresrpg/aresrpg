@@ -14,6 +14,7 @@ import { fight_actions } from './fight.ts'
 import { kolizeum_actions } from './kolizeum.ts'
 import { create_personal_kiosk_runner } from './kiosk_runner.ts'
 import { marketplace_actions } from './marketplace.ts'
+import { pack_actions } from './packs.ts'
 import { mastery_actions } from './mastery.ts'
 import { party_actions } from './party.ts'
 import { tournament_actions } from './tournament.ts'
@@ -39,6 +40,7 @@ export const create_agent_actions = (sdk: Sdk, address: string) => {
     tournament: tournament_actions(sdk, { kiosk_cap }),
     marketplace: marketplace_actions(sdk, { kiosk_cap, address }),
     mastery: mastery_actions(sdk, { kiosk_cap, address }),
+    packs: pack_actions(sdk, { kiosk_cap, address }),
     party: party_actions(sdk, { kiosk_cap }),
     trade: (trade: TradeRow) => trade_actions(sdk, { trade, address, kiosk_cap }),
   }

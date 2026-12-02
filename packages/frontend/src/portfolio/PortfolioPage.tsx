@@ -26,6 +26,7 @@ import { dispatch_app, useSiteStore } from '../store.ts'
 import { Bag, BAG } from './Bag.tsx'
 import { bag_account, bag_cells, bag_items } from './bag.ts'
 import { HeroCard, HEROES, HeroSkeleton, type HeroMove } from './HeroCard.tsx'
+import { ItemWindow } from './ItemWindow.tsx'
 import './portfolio.css'
 
 type Tab = 'heroes' | 'bag' | 'for_sale' | 'sales'
@@ -131,6 +132,7 @@ const PortfolioAccount = ({ copy }: Readonly<{ copy: AppCopy }>) => {
   const session = useSiteStore((state) => state.session)
   const [chosen, choose] = useState<WalletShown>('game')
   const [tab, set_tab] = useState<Tab>('heroes')
+  const [inspected_id, inspect] = useState<string | null>(null)
   const shown = shown_wallet(session, chosen)
   const { sending } = session.agent_inventory
   const on_bot = shown === 'bot'
@@ -143,6 +145,8 @@ const PortfolioAccount = ({ copy }: Readonly<{ copy: AppCopy }>) => {
   const phase = account_phase(session, on_bot)
   const shown_heroes = on_bot ? heroes.bot_heroes : session.characters
   const sellable = new Set(sale.characters.map(({ id }) => id))
+  // The sheet follows its item and closes by itself once no shown hero wears it.
+  const inspected = shown_heroes.flatMap(({ equipment }) => equipment).find(({ id }) => id === inspected_id)
   const text = copy_text(copy.portfolio_page)
   // A tab's count shows once the account answered; its cell holds its width until then.
   const count = (rows: readonly unknown[]) => (phase === 'ready' ? rows.length : null)
@@ -161,6 +165,7 @@ const PortfolioAccount = ({ copy }: Readonly<{ copy: AppCopy }>) => {
               key={hero.id}
               copy={copy}
               hero={hero}
+              inspect={inspect}
               move={heroes.move(hero)}
               moving={!on_bot && sending.includes(hero.id) ? copy.ui.agent_sending : null}
               sell={!on_bot && sellable.has(hero.id) ? () => sale.choose({ kind: 'character', row: hero }) : null}
@@ -221,6 +226,7 @@ const PortfolioAccount = ({ copy }: Readonly<{ copy: AppCopy }>) => {
           />
         </ItemDetailContext.Provider>
       )}
+      {inspected && <ItemWindow copy={copy} item={inspected} close={() => inspect(null)} />}
       {heroes.funding}
       <AgentTransferFunding
         wallet={kiosk.wallet}

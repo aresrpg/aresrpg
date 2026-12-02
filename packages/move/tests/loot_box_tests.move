@@ -35,7 +35,7 @@ fun run_claim(box_count: u32, merge: bool, substitute: bool, claimant: address) 
   loot_box::clear_loot_table(&admin, &mut root, &mut tables, &boxes, scenario.ctx());
   loot_box::add_loot_reward(&admin, &mut root, &mut tables, &boxes, &reward, 1, 7, scenario.ctx());
   loot_box::add_loot_reward(&admin, &mut root, &mut tables, &boxes, &reward, 3, 7, scenario.ctx());
-  loot_box::assert_valid_box(&tables, &boxes);
+  assert!(loot_box::has_valid_table(&tables, &boxes), 8);
   let (mut kiosk, cap) = kiosk::new(scenario.ctx());
   let personal = personal_kiosk::new(&mut kiosk, cap, scenario.ctx());
   let cap = personal_kiosk::borrow(&personal);
@@ -51,7 +51,7 @@ fun run_claim(box_count: u32, merge: bool, substitute: bool, claimant: address) 
     item::deposit(&mut kiosk, cap, &policy, option::none(), stack);
     option::some(id)
   } else option::none();
-  api::open_loot_box(&tables, &mut kiosk, &personal, box_id, &boxes, &protected, &randomness, &version, scenario.ctx());
+  api::open_loot_boxes(&tables, &mut kiosk, &personal, box_id, &boxes, 1, &protected, &randomness, &version, scenario.ctx());
   if (box_count == 1) assert!(!kiosk.has_item(box_id), 0)
   else assert!(item::amount(kiosk.borrow(cap, box_id)) == box_count - 1, 1);
   test_scenario::return_shared(tables);
@@ -99,13 +99,13 @@ fun whole_box_and_claim_are_consumed_for_one_new_reward() { run_claim(1, false, 
 #[test]
 fun partial_box_burn_merges_only_the_awarded_supply() { run_claim(3, true, false, OWNER); }
 
-#[test, expected_failure(abort_code = 2907, location = aresrpg::loot_box)]
+#[test, expected_failure(abort_code = 204, location = aresrpg::item)]
 fun claim_refuses_a_different_template() { run_claim(1, false, true, OWNER); }
 
 #[test, expected_failure(abort_code = 3, location = sui::test_scenario)]
 fun another_sender_cannot_take_the_soulbound_claim() { run_claim(1, false, false, @0xB); }
 
-fun reject_table(category: vector<u8>, amount: u32, weight: u64) {
+fun reject_table(category: vector<u8>, amount: u32) {
   let mut scenario = test_scenario::begin(OWNER);
   loot_box::test_init(scenario.ctx());
   scenario.next_tx(OWNER);
@@ -115,19 +115,15 @@ fun reject_table(category: vector<u8>, amount: u32, weight: u64) {
   item_rows::set_effect(&cap, &mut root, &mut boxes, consumable_effect::loot_box(), scenario.ctx());
   let reward = item_rows::template_for_testing(b"reward".to_string(), category.to_string(), scenario.ctx());
   let mut tables = scenario.take_shared<loot_box::LootRegistry>();
-  loot_box::add_loot_reward(&cap, &mut root, &mut tables, &boxes, &reward, weight, amount, scenario.ctx());
-  loot_box::assert_valid_box(&tables, &boxes);
+  loot_box::add_loot_reward(&cap, &mut root, &mut tables, &boxes, &reward, 1, amount, scenario.ctx());
   abort 999
 }
 
 #[test, expected_failure(abort_code = 2908, location = aresrpg::loot_box)]
-fun a_reward_cannot_mint_zero_items() { reject_table(b"resource", 0, 1); }
+fun a_reward_cannot_mint_zero_items() { reject_table(b"resource", 0); }
 
 #[test, expected_failure(abort_code = 2909, location = aresrpg::loot_box)]
-fun unique_rewards_cannot_mint_a_stack() { reject_table(b"hat", 2, 1); }
-
-#[test, expected_failure(abort_code = 2906, location = aresrpg::loot_box)]
-fun a_zero_weight_pool_is_not_an_openable_box() { reject_table(b"resource", 1, 0); }
+fun unique_rewards_cannot_mint_a_stack() { reject_table(b"hat", 2); }
 
 fun reject_open(effect: Option<consumable_effect::Effect>, weights: vector<u64>, wrong_item: bool) {
   let mut scenario = test_scenario::begin(OWNER);
@@ -149,7 +145,7 @@ fun reject_open(effect: Option<consumable_effect::Effect>, weights: vector<u64>,
   let inventory = item::mint(if (wrong_item) &reward else &boxes, 1, &mut entropy, scenario.ctx());
   let id = object::id(&inventory);
   kiosk.place(&cap, inventory);
-  loot_box::open_box(&tables, &mut kiosk, &cap, id, &boxes, &protected, &mut entropy, scenario.ctx());
+  loot_box::open_boxes(&tables, &mut kiosk, &cap, id, &boxes, &protected, 1, &mut entropy, scenario.ctx());
   abort 999
 }
 
@@ -164,7 +160,8 @@ fun opening_refuses_a_zero_weight_pool_before_burning() { reject_open(option::so
 #[test, expected_failure(abort_code = 2905, location = aresrpg::loot_box)]
 fun a_box_template_cannot_authorize_burning_an_unrelated_item() { reject_open(option::some(consumable_effect::loot_box()), vector[1], true); }
 
-fun reject_non_box(add_row: bool) {
+#[test, expected_failure(abort_code = 2905, location = aresrpg::loot_box)]
+fun a_loot_table_cannot_turn_an_ordinary_item_into_a_box() {
   let mut scenario = test_scenario::begin(OWNER);
   loot_box::test_init(scenario.ctx());
   scenario.next_tx(OWNER);
@@ -172,15 +169,9 @@ fun reject_non_box(add_row: bool) {
   let mut root = registry::registry_for_testing(scenario.ctx());
   let item = item_rows::template_for_testing(b"fang".to_string(), b"resource".to_string(), scenario.ctx());
   let mut tables = scenario.take_shared<loot_box::LootRegistry>();
-  if (add_row) loot_box::add_loot_reward(&cap, &mut root, &mut tables, &item, &item, 1, 1, scenario.ctx())
-  else loot_box::assert_valid_box(&tables, &item);
+  loot_box::add_loot_reward(&cap, &mut root, &mut tables, &item, &item, 1, 1, scenario.ctx());
   abort 999
 }
-#[test, expected_failure(abort_code = 2905, location = aresrpg::loot_box)]
-fun a_loot_table_cannot_turn_an_ordinary_item_into_a_box() { reject_non_box(true); }
-#[test, expected_failure(abort_code = 2905, location = aresrpg::loot_box)]
-fun box_validation_refuses_an_ordinary_item() { reject_non_box(false); }
-
 
 fun run_batch(box_count: u32, count: u32) { run_batch_claim(box_count, count, 0); }
 
@@ -205,7 +196,7 @@ fun run_batch_claim(box_count: u32, count: u32, invalid: u8) {
   loot_box::clear_loot_table(&admin, &mut root, &mut tables, &boxes, scenario.ctx());
   loot_box::add_loot_reward(&admin, &mut root, &mut tables, &boxes, &reward, 1, 7, scenario.ctx());
   loot_box::add_loot_reward(&admin, &mut root, &mut tables, &boxes, &reward, 3, 7, scenario.ctx());
-  loot_box::assert_valid_box(&tables, &boxes);
+  assert!(loot_box::has_valid_table(&tables, &boxes), 8);
   let (mut kiosk, cap) = kiosk::new(scenario.ctx());
   let personal = personal_kiosk::new(&mut kiosk, cap, scenario.ctx());
   let cap = personal_kiosk::borrow(&personal);

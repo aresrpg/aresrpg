@@ -10,6 +10,7 @@ import type { Pins, SdkNetwork } from './client.ts'
 import { absorb_object, absorb_receipt, type Receipt, type ResolutionCache } from './cache.ts'
 import { decode_market_pool, market_pool_id, type KaresMarket } from './kares_market.ts'
 import { kares_pins, type KaresPins } from './kares_ptb.ts'
+import { read_pack_house, type PackHouse } from './packs.ts'
 import {
   CLOCK_BCS,
   COMBAT_POT_BCS,
@@ -72,6 +73,8 @@ export type KaresStakingSnapshot = Readonly<{
   coin_type: string
   /** The market pool's reserves; null when the network has no market or the read failed. */
   market: KaresMarket | null
+  /** The pack house; null before the treasury creates it, or when its read failed. */
+  pack_house: PackHouse | null
 }>
 
 export type KaresBalances = Readonly<{ kares_balance: bigint; sui_balance: bigint }>
@@ -177,7 +180,7 @@ const decode_snapshot = (
   shared: readonly FinanceObject[],
   wallet: Awaited<ReturnType<typeof wallet_objects>>,
   stranded: bigint
-): Omit<KaresStakingSnapshot, 'market'> => {
+): Omit<KaresStakingSnapshot, 'market' | 'pack_house'> => {
   const [economy_object, pool_object, currency_object, clock_object, combat_object, community_object] = shared
   const economy = decode_rewards_economy(economy_object.json!)
   const community = COMMUNITY_POOL_BCS.parse(community_object.content)
@@ -376,6 +379,10 @@ export const create_kares_snapshot_reader = (
     const snapshot = Object.freeze({
       ...decode_snapshot(network, owner, pins, shared, wallet, stranded),
       market: await read_market(pins),
+      pack_house: await read_pack_house(client, raw_pins).catch((error: unknown) => {
+        console.warn('[sdk] the pack house read failed; it shows as closed.', error)
+        return null
+      }),
     })
     retain_snapshot([...shared, ...wallet.positions], owner)
     return { snapshot, balances }

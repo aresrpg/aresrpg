@@ -301,3 +301,116 @@ Exact recordings used by the approved twelve-class source update.
 | `spell_fx_sacrieur_load1.mp3`        | `work/spells/prototype/dofus/sacrieur_load1.mp3`        | `1af307cd29eea49002c4f17bee86655703c586e96c32604a417fea7b39151be8` |
 | `spell_fx_sacrieur_load2.mp3`        | `work/spells/prototype/dofus/sacrieur_load2.mp3`        | `46619ae3dc9f230918598896589808216b9c880f95f254e4a3f9517127a1a994` |
 | `spell_fx_sacrieur_load3.mp3`        | `work/spells/prototype/dofus/sacrieur_load3.mp3`        | `9b5ae32fac1aec0998c9bd60006c8e3ac2f80eaee4493e671c849d71c2fe4e47` |
+
+## Card pack stage
+
+The card pack opening plays through the one audio registry. The cue sheet lives in
+`packages/frontend/src/packs/stage/stage_cues.ts`; it reuses the game's own keys for every clip the
+game already ships (`level_up`, `job_level_up`, `quest_completed`, `craft_completed`, `power_up`,
+`gather`, `sale`, `loot_open`, `button_confirm`, `debuff_sound`, `glide_wind`, `crit`, `cast_charge_air`,
+`cast_resolve`, `knockback`, the `yajin_*` cues and the `spell_fx_*` recordings). The files below are
+the clips the game did not have.
+
+### Ticker film foley
+
+Copied from the approved stage mock. Its build script (`prep_audio.py`) took each recording from the
+KARES ticker film's library (`~/dev/aresrpg-films/kares-ticker/sound/library`, listed with page, author and licence in that
+folder's `SOURCES.json`; every source is CC0 from OpenGameArt.org, downloaded 2026-11-26), peak-normalised
+it to −1.5 dB, and encoded it as mono 44.1 kHz Vorbis quality 4.
+
+| Runtime file            | Film library source                                                                                      | SHA-256                                                            |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `pack_bone0.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/0.ogg`                                                      | `bc70ccea98552d07224c5ff043a753339ef5a2cee00379c035648339a188e664` |
+| `pack_bone1.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/1.ogg`                                                      | `8ded7986c6e560046b1c5a0fa2c7d8634206b1430b3a1c0240f354e8fcdf7f70` |
+| `pack_bone2.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/2.ogg`                                                      | `efca466c48eba0a52e8d052d05e81d404e904a600bab3e4b90eff8f64f4f43b0` |
+| `pack_bone3.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/3.ogg`                                                      | `685b98c1c6968c5920c05bd45aac3bcac25efd746f875d77e64b7037cc30c992` |
+| `pack_bone4.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/4.ogg`                                                      | `5207d44dcd05506b02bc36e6d8d02e03ab197a39c1c9d5e8f04e8323d187861d` |
+| `pack_bone5.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/5.ogg`                                                      | `19b6da99f3998767df8478013f8d4212269968a2ee675192debfe7d1f41d6205` |
+| `pack_bone6.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/6.ogg`                                                      | `1d59fa875b221808e7734dc3ada2d936d9a6e95fafea733c8942de0532c53cad` |
+| `pack_bone7.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/7.ogg`                                                      | `4b1528589f4548f33094c3cee0262cbbe987385c78230f7b8699086ea7593a49` |
+| `pack_bone8.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/8.ogg`                                                      | `f91fef75d3a7ef607985a264e43f992fd56681b19b069897e8a8919be4308204` |
+| `pack_bone9.ogg`        | `kares-ticker/sound/library/oga_bones_rattle/9.ogg`                                                      | `e62db55f8fa50763df4b695e2f7adb75076d6a011e345c6892e8aa3a042b2f41` |
+| `pack_bones2.ogg`       | `kares-ticker/sound/library/oga_bones_2/bones-2.wav`                                                     | `646cda1b59ddb6d2025ec60c1d5903ac572a11ad039912f40ab62f98f9ca0162` |
+| `pack_swish0.ogg`       | `kares-ticker/sound/library/oga_swishes/swish-1.wav`                                                     | `93ba7be4bdd9f9568599fc37d3a96aebbaf75ef644399c195812174fe5e228f5` |
+| `pack_swish1.ogg`       | `kares-ticker/sound/library/oga_swishes/swish-2.wav`                                                     | `b6aff50af9816d0ce50b0d2c5ebc8c8a94b25d2ca84e9fbd08f9059e26cfc9f9` |
+| `pack_swish2.ogg`       | `kares-ticker/sound/library/oga_swishes/swish-3.wav`                                                     | `3b4383ae849b1371106502820e24e20fc34826ab4bb97d026c5d5ea2533ca47d` |
+| `pack_swish3.ogg`       | `kares-ticker/sound/library/oga_swishes/swish-4.wav`                                                     | `1022c98eec2b904cf12578c8d0cdefbebe961e1d0108be7058ab89cc5a04985b` |
+| `pack_swish4.ogg`       | `kares-ticker/sound/library/oga_swishes/swish-5.wav`                                                     | `316f090c5288eeca68b342e1c33e14bf083af63330e20ea7cd56c95ed836d266` |
+| `pack_swish5.ogg`       | `kares-ticker/sound/library/oga_swishes/swish-6.wav`                                                     | `89d891166b1cc7d484b3da7342ca444443e2cf02593a3ead9753309781abb916` |
+| `pack_swish6.ogg`       | `kares-ticker/sound/library/oga_swishes/swish-7.wav`                                                     | `31f368870e42030ef682c038ca5b09f5a2733ca78f7e58ca0aaa7898683d8b54` |
+| `pack_swish7.ogg`       | `kares-ticker/sound/library/oga_swishes/swish-8.wav`                                                     | `a30897b29ffe294b04662b1e60d24734400c35d0db0cf2d7c8739ad108f0fdea` |
+| `pack_hit0.ogg`         | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_hit_01.ogg`           | `da91022729c73c7f4fee552951a52b56bacebed24cd1f0caf2407bbc076ef623` |
+| `pack_hit1.ogg`         | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_hit_02.ogg`           | `3e594649ec294326094324cc020da5e429c3acc588bcd1443124ad074ca78f6a` |
+| `pack_hit2.ogg`         | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_hit_03.ogg`           | `ab79f7987f8bc31ed495083b8ced1ebec85e4cb05a2683c1a940df8e56a7bc49` |
+| `pack_hit3.ogg`         | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_hit_04.ogg`           | `dd326fd6f1d022514e206e922e5e8abf6de1c016281b1da6797cf771394db1a8` |
+| `pack_hit4.ogg`         | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_hit_05.ogg`           | `bc0d69ef28fa70014a16675ebf8a8a592998b385d4b4938c8cbd7c5f64683ed4` |
+| `pack_hit5.ogg`         | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_hit_06.ogg`           | `0b981658fb56067253ec283a8a671bf99b126dd10a2d71bbfc7e0b7ecb7142d1` |
+| `pack_hit6.ogg`         | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_hit_07.ogg`           | `465f9de20d4915862d8f5f157dfaa53021510f600170d159fea67783d94e6ebf` |
+| `pack_hit7.ogg`         | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_hit_08.ogg`           | `390c87e71c220989f306e8255918b238fb3296157cd2fed6fa4abb24c0eeef6b` |
+| `pack_rock_break0.ogg`  | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_rock_breaking_01.ogg` | `295b28fa7df24a79e4c5c73395760556273c69759b0d6e4fecb232d65f95d677` |
+| `pack_rock_break1.ogg`  | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_rock_breaking_02.ogg` | `775366b6fb63e4e4e1b71af2a2e984dc14935d4429792b050498c88f16fb262a` |
+| `pack_rock_break2.ogg`  | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_rock_breaking_03.ogg` | `81f073ffa057c6f6f106f8104ce44cda87375dbb0e8b98c1cc856b799935d2bc` |
+| `pack_rock_fall0.ogg`   | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_rock_falling_01.ogg`  | `8930964f66e8a518b39fef619277d4f039c466902ffadf32413b73ab6d8b0105` |
+| `pack_rock_fall1.ogg`   | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_rock_falling_02.ogg`  | `62bebe63c5ce18e6e1e3515c0f0cb3973efc420e1e8e1c9381db43517eb7c575` |
+| `pack_rock_fall2.ogg`   | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_rock_falling_03.ogg`  | `aa5f63f19fcff19770819b58097f8a34e3f29df39c563f59b09b37abb1ffa4dd` |
+| `pack_rock_fall3.ogg`   | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_rock_falling_04.ogg`  | `2243ad3311b3fa179e1f579aaa76091fb24c851dfa9b751c99c025cd3849bf99` |
+| `pack_wood_break0.ogg`  | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_wood_breaking_01.ogg` | `250ca60af57fb50a02558d79551e8e12bb1c141b2c4337c49645ec7648305384` |
+| `pack_wood_break1.ogg`  | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_wood_breaking_02.ogg` | `891e073129ddc09dd9fde261071f8750c36cf4f71f9ec518b77f2732ace701e1` |
+| `pack_wood_break2.ogg`  | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_wood_breaking_03.ogg` | `e9c0ae76d0309c2855180e85bd31a0e0c450ff0c75f6810c4c7f1a461e3b056f` |
+| `pack_fall0.ogg`        | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_falling_01.ogg`       | `16de8c6de2940e5531d4bfaf6d52f61040f6a9971cf316ca89aa62d7419f9c76` |
+| `pack_fall1.ogg`        | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_falling_03.ogg`       | `66427e9c0af92d14655f6d3d8597c730e91f28c5bb4646d2c7239543d0234d51` |
+| `pack_fall2.ogg`        | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_falling_05.ogg`       | `3206d84793b8581544801391eee69325d5fadb93a5edfbf1680ce128ca343c26` |
+| `pack_misc0.ogg`        | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_misc_01.ogg`          | `b63d9fcbff5390598fa1bc65297bfeb5350dab50c2aa88cab62ff15dc4456d6c` |
+| `pack_misc1.ogg`        | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_misc_02.ogg`          | `5ed25d246640a9cf4b65c7c7c2d24518159605772b16b342c917b27b61472f1b` |
+| `pack_misc2.ogg`        | `kares-ticker/sound/library/oga_breaking_falling/sfx_breaking_and_falling.zip!bfh1_misc_03.ogg`          | `951eea4acbebd50612f08baf4b0905ecebd6a3580eb4ffd75912e1151ed6ee56` |
+| `pack_scrape0.ogg`      | `kares-ticker/sound/library/oga_scrapes/scrape-1.ogg`                                                    | `ce9b778fbfd539851cb50405a8afc9e0731d9e29dd824cfe7b3c0de09420ed0f` |
+| `pack_scrape1.ogg`      | `kares-ticker/sound/library/oga_scrapes/scrape-2.ogg`                                                    | `03d16269021898ee773c3d45ff84de05bdd3704016b8a42fad1da4b9e72543b5` |
+| `pack_scrape2.ogg`      | `kares-ticker/sound/library/oga_scrapes/scrape-3.ogg`                                                    | `85ca4bc0709caeb52080f24de814aec4e51453ec9672d6121201912befddcff0` |
+| `pack_boulder_move.ogg` | `kares-ticker/sound/library/oga_moving_boulder/move_boulder.ogg`                                         | `2c68f3ce36a0aca368f1661f5f72e7a16e947f1e7ed2d708ad022695cd872dde` |
+| `pack_boulder_drop.ogg` | `kares-ticker/sound/library/oga_moving_boulder/boulder_drop.ogg`                                         | `a215960f8001facfffc2895b2f3d5afd7eb00a979dfd706ea568e446f1b2e6a5` |
+| `pack_foot0.ogg`        | `kares-ticker/sound/library/oga_fantozzi_footsteps/Fantozzi-StoneL1.ogg`                                 | `8df8cac3f85df12e4e253db0d0c959c99afb463854af92c1c9054befa81d973b` |
+| `pack_foot1.ogg`        | `kares-ticker/sound/library/oga_fantozzi_footsteps/Fantozzi-StoneR1.ogg`                                 | `7e442b8b29eb636c2c15348ccc39dfd41b7a733278d87cd8a8ef5494295c1e7e` |
+| `pack_foot2.ogg`        | `kares-ticker/sound/library/oga_fantozzi_footsteps/Fantozzi-StoneL2.ogg`                                 | `cbdbb7fdf739174fba2cf87ddd57b091ca465fb8b713d3a50a549a525c5d94c3` |
+| `pack_foot3.ogg`        | `kares-ticker/sound/library/oga_fantozzi_footsteps/Fantozzi-StoneR2.ogg`                                 | `2e71928655feaeee78df39417cd574d70985e931fa391e35ae3580596064cfec` |
+| `pack_foot4.ogg`        | `kares-ticker/sound/library/oga_fantozzi_footsteps/Fantozzi-StoneL3.ogg`                                 | `b7c390bdbbe7c85f807372cb291f551e3c64ddc52a299890ffc83051cbb6f525` |
+| `pack_foot5.ogg`        | `kares-ticker/sound/library/oga_fantozzi_footsteps/Fantozzi-StoneR3.ogg`                                 | `ec81f4fe0d8673b168d774992a1efd1889ba60c74426059c44021efc4d9fa990` |
+| `pack_skel0.ogg`        | `kares-ticker/sound/library/oga_skeleton_sfx/skeleton1sfx_0.wav`                                         | `51a406c1c332398052b772fc8c7ab8b61fe51c0ace1cb1da8135682263d939ae` |
+| `pack_skel1.ogg`        | `kares-ticker/sound/library/oga_skeleton_sfx/skeleton2sfx_0.wav`                                         | `97dfd97a10f072cddd008a188c9e7ae05cbabfe1edde421ab6c869033a9f070e` |
+
+### Kenney impacts
+
+Byte-for-byte copies of Kenney (kenney.nl) pack recordings, CC0 as the stage mock records them. Each
+matches by SHA-256 a file kept from the mock's download of the named pack.
+
+| Runtime file       | Source                                             | SHA-256                                                            |
+| ------------------ | -------------------------------------------------- | ------------------------------------------------------------------ |
+| `pack_slam.ogg`    | Kenney Impact Sounds · `impactPlate_heavy_001.ogg` | `142fd6c77f13d25f318265901163f70f8dfe12f87829169a570025be43de7011` |
+| `pack_boom.ogg`    | Kenney Impact Sounds · `impactMetal_heavy_002.ogg` | `b914c8f1eb7c0f34bb165d7c77f4be0351f6be0660c13c53e65424e262e2c093` |
+| `pack_bell.ogg`    | Kenney Impact Sounds · `impactBell_heavy_001.ogg`  | `9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4` |
+| `pack_sparkle.ogg` | Kenney Impact Sounds · `impactGlass_light_002.ogg` | `710db7451bb7857b9140dfe6afe4621ea2188ad65eda3919c569d1bb285b933d` |
+| `pack_flip.ogg`    | Kenney Casino Audio · `cardSlide1.ogg`             | `006cf9822d15d7063f8899e56041f41646df30adb6fbd8b974ee5d5420012690` |
+| `pack_charge.ogg`  | Kenney Sci-fi Sounds · `engineCircular_000.ogg`    | `8ab85f9fa85e9e692287f98acb36b9ac3ba15313b007c039055e286b736f4e3a` |
+
+### Clips of unknown origin
+
+These five clips were in the approved mock, but neither its build script, its download folder nor the
+ticker film's library names their source. Their origin and licence are not established; the owner must
+confirm them before release.
+
+| Runtime file      | Source                 | SHA-256                                                            |
+| ----------------- | ---------------------- | ------------------------------------------------------------------ |
+| `pack_punch1.ogg` | origin not established | `e71d23abcc3f10d9d6bc9615b2a431fff70b12333a5fcdd9964457564ace4349` |
+| `pack_punch2.ogg` | origin not established | `7993dd4c156b9979ad69f17be5ebe31850b16039a3857f8477141be54dfee1b3` |
+| `pack_crack.ogg`  | origin not established | `f1b07a53ac10c615fff9ba470511fdeb722b5902e1a8520759fc20ad6f546015` |
+| `pack_thud.ogg`   | origin not established | `4d0096364ba9e46119d2ff6df493fdc101bd2e1efae061da5e5f77a53b3fdcb6` |
+| `pack_shove.ogg`  | origin not established | `8e95c1d3ae94b5b91bc663432ad7c3bf4e03a541c22ec10fa51c65fe0e29054b` |
+
+### Music bed
+
+`pack_music.ogg` is the owner-supplied track "Card Pack Reveal" (the film library names it
+`music/sector_zero_initiation.m4a`, tagged as made with Suno). Its licence is to be confirmed by the owner.
+The mock cut 12.0–52.0 s of the source with a 2 s fade-out (SHA-256 of that cut:
+`980a1a27f1f98cc96a6e2cf6a93ac2a23a19f59e1804993a0a5b4be7f68e266e`).
+The runtime file starts 5.56 s into that cut with a 0.5 s fade-in, Vorbis quality 5, so its bass arrives
+at 3.30 s; the stage starts it 3.30 s before the pack bursts.
+SHA-256: `ff7085b92c5bd042e797cb569735b3f8d3790dd5713211fc40ff70d2517d8e9c`.

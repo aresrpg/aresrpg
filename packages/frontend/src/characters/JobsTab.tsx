@@ -21,7 +21,8 @@ import { useInspections } from '../components/useInspections.ts'
 import { ItemDetailView, InspectionWindow } from '../components/ItemDetailView.tsx'
 import { encyclopedia_catalog, type SeedRecipe } from '../content/catalog.ts'
 import { titleize } from '../content/titles.ts'
-import { ConsumableEffectSection } from '../encyclopedia/ConsumableEffectSection.tsx'
+import { ItemEffectSection } from '../encyclopedia/ItemEffectSection.tsx'
+import { key_effect_text } from '../encyclopedia/key_effect.ts'
 import { encyclopedia_text } from '../encyclopedia/copy.ts'
 import { copy_text, type AppCopy } from '../i18n/copy.ts'
 import { useVocabulary } from '../i18n/useVocabulary.ts'
@@ -101,7 +102,7 @@ const JobRecipeDetails = ({
       {missing_chain && (
         <p className="jobs__chain-note">{copy_text(copy.characters_page)('jobs.recipes.chain_missing')}</p>
       )}
-      <ConsumableEffectSection consumable={item.consumable} text={text} />
+      <ItemEffectSection consumable={item.consumable} effect={key_effect_text(item.item_type, text)} text={text} />
     </ItemDetailView>
   )
 }

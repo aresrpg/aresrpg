@@ -9,12 +9,15 @@ import { Button, MarketAskList, MarketListingIcon } from '@aresrpg/ui'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
+import { item_detail_icon } from '../content/item_detail_assets.ts'
 import { items_by_type } from '../content/items.ts'
 import { copy_text, type AppCopy, type CopyText } from '../i18n/copy.ts'
 import { useNumbers } from '../i18n/useNumbers.ts'
 import { useText } from '../i18n/useText.ts'
 import { market_categories, MARKET_GROUPS, type MarketGroup } from '../modules/marketplace.ts'
-import { market_item_of } from '../site/routes.ts'
+import { PACK_TIERS, packs_open } from '../packs/model.ts'
+import { market_item_of, staking_section_href } from '../site/routes.ts'
+import { SiteLink } from '../site/SiteShell.tsx'
 import { dispatch_app, useSiteStore } from '../store.ts'
 
 import { displayed_listings } from './browse_cache.ts'
@@ -64,8 +67,10 @@ const WIDE = 'justify-self-end text-right max-[760px]:hidden'
 const GRID =
   'market-grid grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-4 max-[760px]:grid-cols-2 max-[760px]:gap-3'
 const SPOT =
-  'market-spot grid h-(--market-spot-h) grid-cols-[minmax(0,1fr)_auto] items-center gap-6 overflow-hidden rounded-ui border border-line p-[clamp(20px,3vw,32px)] max-[760px]:grid-cols-1'
-const SPOT_TITLE = 'mt-2 line-clamp-2 font-title text-[length:clamp(28px,4vw,44px)]/[1.05] font-bold wrap-anywhere'
+  'market-spot @container/spot grid h-(--market-spot-h) grid-cols-[minmax(0,1fr)_auto] items-center gap-6 overflow-hidden rounded-ui border border-line p-[clamp(20px,3vw,32px)] max-[760px]:grid-cols-1'
+// Beside the card packs the spotlight is a narrow cell: its title steps down and its picture leaves.
+const SPOT_TITLE =
+  'mt-2 line-clamp-2 font-title text-[length:clamp(28px,4vw,44px)]/[1.05] font-bold wrap-anywhere @max-[320px]/spot:text-2xl'
 const SPOT_LINE = 'mt-2.5 mb-4.5 text-soft'
 const SPOT_FOOT = 'flex min-h-11 flex-wrap items-center gap-x-4 gap-y-3 text-2xl/normal'
 const EYEBROW = 'font-mono text-[11px] leading-[normal] font-bold tracking-[0.12em] text-gold uppercase'
@@ -287,7 +292,7 @@ const SpotOffer = ({ row, text }: Readonly<{ row: MarketType; text: CopyText }>)
         </div>
       </div>
       <ItemArt
-        className="grid w-[clamp(110px,18vw,200px)] place-items-center *:w-full *:drop-shadow-[0_14px_16px_#000a] max-[760px]:hidden"
+        className="grid w-[clamp(110px,18vw,200px)] place-items-center *:w-full *:drop-shadow-[0_14px_16px_#000a] max-[760px]:hidden @max-[320px]/spot:hidden"
         item_type={row.item_type}
       />
     </section>
@@ -320,13 +325,46 @@ const Spotlight = ({ types, text }: Readonly<{ types: readonly MarketType[] | nu
   )
 }
 
+/** The card packs lead the first view while their house is pinned: the four packs and one door to the Earn page. */
+const PacksBand = () => {
+  const text = useText()
+  return (
+    <section className={`${SPOT} max-[1100px]:h-auto`} data-market-packs="">
+      <div className="min-w-0">
+        <h2 className={SPOT_TITLE}>{text('packs_page.title')}</h2>
+        <p className={SPOT_LINE}>{text('packs_page.market_band_line')}</p>
+        <SiteLink className="aui-button aui-button--primary min-h-11" href={staking_section_href('packs')}>
+          {text('packs_page.market_band_cta')}
+        </SiteLink>
+      </div>
+      <div className="flex items-end gap-2 max-[760px]:hidden" aria-hidden="true">
+        {PACK_TIERS.map(({ item_type }) => (
+          <img
+            key={item_type}
+            alt=""
+            className="h-[clamp(112px,11vw,150px)] w-[clamp(60px,6vw,80px)] object-cover drop-shadow-[5px_7px_0_#0008]"
+            src={item_detail_icon(item_type) ?? undefined}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 const Featured = ({
   types,
   pick,
   text,
 }: Readonly<{ types: readonly MarketType[] | null; pick: (group: MarketGroup) => void; text: CopyText }>) => (
   <>
-    <Spotlight types={types} text={text} />
+    {packs_open() ? (
+      <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-4 max-[1100px]:grid-cols-1">
+        <PacksBand />
+        <Spotlight types={types} text={text} />
+      </div>
+    ) : (
+      <Spotlight types={types} text={text} />
+    )}
     {ITEM_GROUPS.map((group) => (
       <GroupShelf key={group} group={group} types={types} more={() => pick(group)} text={text} />
     ))}

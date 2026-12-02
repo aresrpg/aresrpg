@@ -40,7 +40,8 @@ const gas_summary_from_receipt = (receipt: Receipt) => {
 
 export const gas_mist_from_receipt = (receipt: Receipt): bigint | null => gas_summary_from_receipt(receipt)?.net ?? null
 
-const sui_from_mist = (mist: bigint): string => {
+/** A nine-decimal coin amount in plain digits, exact, with no trailing zero: SUI from MIST, and KARES. */
+export const sui_from_mist = (mist: bigint): string => {
   const negative = mist < 0n
   const absolute = negative ? -mist : mist
   const fraction = String(absolute % 1_000_000_000n)

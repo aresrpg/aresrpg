@@ -15,9 +15,7 @@ const bus = () => {
     emitter,
     subscribe: async () => {},
     unsubscribe: async () => {},
-    publish: async (channel: string, payload: unknown) => {
-      emitter.emit(channel, payload)
-    },
+    publish: async (channel: string, payload: unknown) => Number(emitter.emit(channel, payload)),
     close: () => {},
   }
 }
@@ -30,6 +28,7 @@ void mock.module('../src/pubsub.ts', () => ({
       indexed_checkpoint: async () => 1,
       indexed_state: async () => null,
       sales_history: async () => [],
+      box_openings: async () => [],
       market_changes: async () => ({}),
       market_volume: async () => null,
     },

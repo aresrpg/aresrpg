@@ -2,6 +2,8 @@
 // © 2026 Sceat — All rights reserved. See LICENSE.
 // A hosted bot's own status, published from its game seat for the owners observing its account.
 // A status speaks only for the address that signed this socket; the server relays it and keeps nothing.
+// The relay itself says whether anyone listened: a status no owner received is answered, so the bot stops
+// sharing until an owner asks again. No watcher is counted and no leaving is announced.
 
 import type { AgentStatus } from '@aresrpg/protocol'
 
@@ -18,17 +20,20 @@ export default {
   reduce: (state, action) =>
     action.type === 'packet/agent_status' && !state.agent ? { ...state, agent: true } : state,
   observe: ({ address, events, pubsub, send, signal }) => {
-    const relay = (status: AgentStatus | null) => {
-      void pubsub.mesh.publish(mesh.agent_status(address), status)
+    const relay = async (status: AgentStatus | null) => {
+      const heard = await pubsub.mesh.publish(mesh.agent_status(address), status)
+      // A failed publication says nothing about the owners: only a delivery to nobody quiets the bot.
+      if (status && heard === 0 && !signal.aborted)
+        send({ type: 'packet/agent_status_unwatched', sampled_at: status.sampled_at })
     }
-    events.on('packet/agent_status', ({ status }: { status: AgentStatus }) => relay(status))
+    events.on('packet/agent_status', ({ status }: { status: AgentStatus }) => void relay(status))
     // From its first status on, this socket answers owners who start watching, and says when it closes.
     events.on('STATE_UPDATED', (state: PlayerState, previous: PlayerState) => {
       if (!state.agent || previous.agent) return
       void create_watcher(pubsub, signal)
         .watch(mesh.agent_status_wanted(address), () => send({ type: 'packet/agent_status_wanted' }))
         .catch((error: unknown) => log.warn({ err: error }, 'agent status request watch failed'))
-      signal.addEventListener('abort', () => relay(null), { once: true })
+      signal.addEventListener('abort', () => void relay(null), { once: true })
     })
   },
 } satisfies PlayerModule

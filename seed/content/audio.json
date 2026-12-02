@@ -910,6 +910,278 @@
       "file": "spell_fx_sacrieur_load3.mp3",
       "volume": 0.8,
       "onset_seconds": 0.19
+    },
+    "pack_bell": {
+      "file": "pack_bell.ogg",
+      "volume": 0.5
+    },
+    "pack_bone0": {
+      "file": "pack_bone0.ogg",
+      "volume": 0.5
+    },
+    "pack_bone1": {
+      "file": "pack_bone1.ogg",
+      "volume": 0.5
+    },
+    "pack_bone2": {
+      "file": "pack_bone2.ogg",
+      "volume": 0.5
+    },
+    "pack_bone3": {
+      "file": "pack_bone3.ogg",
+      "volume": 0.5
+    },
+    "pack_bone4": {
+      "file": "pack_bone4.ogg",
+      "volume": 0.5
+    },
+    "pack_bone5": {
+      "file": "pack_bone5.ogg",
+      "volume": 0.5
+    },
+    "pack_bone6": {
+      "file": "pack_bone6.ogg",
+      "volume": 0.5
+    },
+    "pack_bone7": {
+      "file": "pack_bone7.ogg",
+      "volume": 0.5
+    },
+    "pack_bone8": {
+      "file": "pack_bone8.ogg",
+      "volume": 0.5
+    },
+    "pack_bone9": {
+      "file": "pack_bone9.ogg",
+      "volume": 0.5
+    },
+    "pack_bones2": {
+      "file": "pack_bones2.ogg",
+      "volume": 0.5
+    },
+    "pack_boom": {
+      "file": "pack_boom.ogg",
+      "volume": 0.5
+    },
+    "pack_boulder_drop": {
+      "file": "pack_boulder_drop.ogg",
+      "volume": 0.5
+    },
+    "pack_boulder_move": {
+      "file": "pack_boulder_move.ogg",
+      "volume": 0.5
+    },
+    "pack_charge": {
+      "file": "pack_charge.ogg",
+      "volume": 0.5
+    },
+    "pack_crack": {
+      "file": "pack_crack.ogg",
+      "volume": 0.5
+    },
+    "pack_fall0": {
+      "file": "pack_fall0.ogg",
+      "volume": 0.5
+    },
+    "pack_fall1": {
+      "file": "pack_fall1.ogg",
+      "volume": 0.5
+    },
+    "pack_fall2": {
+      "file": "pack_fall2.ogg",
+      "volume": 0.5
+    },
+    "pack_flip": {
+      "file": "pack_flip.ogg",
+      "volume": 0.5
+    },
+    "pack_foot0": {
+      "file": "pack_foot0.ogg",
+      "volume": 0.5
+    },
+    "pack_foot1": {
+      "file": "pack_foot1.ogg",
+      "volume": 0.5
+    },
+    "pack_foot2": {
+      "file": "pack_foot2.ogg",
+      "volume": 0.5
+    },
+    "pack_foot3": {
+      "file": "pack_foot3.ogg",
+      "volume": 0.5
+    },
+    "pack_foot4": {
+      "file": "pack_foot4.ogg",
+      "volume": 0.5
+    },
+    "pack_foot5": {
+      "file": "pack_foot5.ogg",
+      "volume": 0.5
+    },
+    "pack_hit0": {
+      "file": "pack_hit0.ogg",
+      "volume": 0.5
+    },
+    "pack_hit1": {
+      "file": "pack_hit1.ogg",
+      "volume": 0.5
+    },
+    "pack_hit2": {
+      "file": "pack_hit2.ogg",
+      "volume": 0.5
+    },
+    "pack_hit3": {
+      "file": "pack_hit3.ogg",
+      "volume": 0.5
+    },
+    "pack_hit4": {
+      "file": "pack_hit4.ogg",
+      "volume": 0.5
+    },
+    "pack_hit5": {
+      "file": "pack_hit5.ogg",
+      "volume": 0.5
+    },
+    "pack_hit6": {
+      "file": "pack_hit6.ogg",
+      "volume": 0.5
+    },
+    "pack_hit7": {
+      "file": "pack_hit7.ogg",
+      "volume": 0.5
+    },
+    "pack_misc0": {
+      "file": "pack_misc0.ogg",
+      "volume": 0.5
+    },
+    "pack_misc1": {
+      "file": "pack_misc1.ogg",
+      "volume": 0.5
+    },
+    "pack_misc2": {
+      "file": "pack_misc2.ogg",
+      "volume": 0.5
+    },
+    "pack_music": {
+      "file": "pack_music.ogg",
+      "volume": 0.4
+    },
+    "pack_punch1": {
+      "file": "pack_punch1.ogg",
+      "volume": 0.5
+    },
+    "pack_punch2": {
+      "file": "pack_punch2.ogg",
+      "volume": 0.5
+    },
+    "pack_rock_break0": {
+      "file": "pack_rock_break0.ogg",
+      "volume": 0.5
+    },
+    "pack_rock_break1": {
+      "file": "pack_rock_break1.ogg",
+      "volume": 0.5
+    },
+    "pack_rock_break2": {
+      "file": "pack_rock_break2.ogg",
+      "volume": 0.5
+    },
+    "pack_rock_fall0": {
+      "file": "pack_rock_fall0.ogg",
+      "volume": 0.5
+    },
+    "pack_rock_fall1": {
+      "file": "pack_rock_fall1.ogg",
+      "volume": 0.5
+    },
+    "pack_rock_fall2": {
+      "file": "pack_rock_fall2.ogg",
+      "volume": 0.5
+    },
+    "pack_rock_fall3": {
+      "file": "pack_rock_fall3.ogg",
+      "volume": 0.5
+    },
+    "pack_scrape0": {
+      "file": "pack_scrape0.ogg",
+      "volume": 0.5
+    },
+    "pack_scrape1": {
+      "file": "pack_scrape1.ogg",
+      "volume": 0.5
+    },
+    "pack_scrape2": {
+      "file": "pack_scrape2.ogg",
+      "volume": 0.5
+    },
+    "pack_shove": {
+      "file": "pack_shove.ogg",
+      "volume": 0.5
+    },
+    "pack_skel0": {
+      "file": "pack_skel0.ogg",
+      "volume": 0.5
+    },
+    "pack_skel1": {
+      "file": "pack_skel1.ogg",
+      "volume": 0.5
+    },
+    "pack_slam": {
+      "file": "pack_slam.ogg",
+      "volume": 0.5
+    },
+    "pack_sparkle": {
+      "file": "pack_sparkle.ogg",
+      "volume": 0.5
+    },
+    "pack_swish0": {
+      "file": "pack_swish0.ogg",
+      "volume": 0.5
+    },
+    "pack_swish1": {
+      "file": "pack_swish1.ogg",
+      "volume": 0.5
+    },
+    "pack_swish2": {
+      "file": "pack_swish2.ogg",
+      "volume": 0.5
+    },
+    "pack_swish3": {
+      "file": "pack_swish3.ogg",
+      "volume": 0.5
+    },
+    "pack_swish4": {
+      "file": "pack_swish4.ogg",
+      "volume": 0.5
+    },
+    "pack_swish5": {
+      "file": "pack_swish5.ogg",
+      "volume": 0.5
+    },
+    "pack_swish6": {
+      "file": "pack_swish6.ogg",
+      "volume": 0.5
+    },
+    "pack_swish7": {
+      "file": "pack_swish7.ogg",
+      "volume": 0.5
+    },
+    "pack_thud": {
+      "file": "pack_thud.ogg",
+      "volume": 0.5
+    },
+    "pack_wood_break0": {
+      "file": "pack_wood_break0.ogg",
+      "volume": 0.5
+    },
+    "pack_wood_break1": {
+      "file": "pack_wood_break1.ogg",
+      "volume": 0.5
+    },
+    "pack_wood_break2": {
+      "file": "pack_wood_break2.ogg",
+      "volume": 0.5
     }
   },
   "spells": {

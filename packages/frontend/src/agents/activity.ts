@@ -18,11 +18,15 @@ import { owner_connected } from './owner_state.ts'
 type WalletState = AgentStatus['state']
 /** The kind of help a blocked run needs from the player: one sentence each, `agent_page.run_notice_<notice>`. */
 export type RunNotice = 'funding' | 'requirement' | 'plan' | 'place'
+/** Why a run that plays is holding still: each value is its own `agent_page` copy key. Nothing is asked of the player. */
+export type RunWait = 'run_wait_health' | 'run_wait_fight'
 export type HeroActivity = Readonly<{
   status: WalletState
   objective: HostedObjective | null
   /** Set for a hero with a run: what the player must change for it to continue, null when nothing. */
   notice?: RunNotice | null
+  /** Set while the run holds still for a reason the bot names; the player reads why nothing happens. */
+  wait?: RunWait | null
   /** The bot's own code or words for the run's last tick: diagnostics, never text the player reads. */
   issue?: string
 }>
@@ -79,6 +83,15 @@ export const run_notice = (status: string | null, issue: string | null | undefin
   return status === 'awaiting_ai' && listed !== 'funding' ? 'plan' : listed
 }
 
+/** The bot's codes for an authored wait (`wait_issue`, `packages/bot/src/behavior_plan.ts`). */
+const WAIT_OF: Readonly<Record<string, RunWait>> = Object.freeze({
+  recovering_health: 'run_wait_health',
+  waiting_for_fight: 'run_wait_fight',
+})
+/** Why a waiting run holds still, when the bot says so; null for a run that acts or gives no reason. */
+export const run_wait = (status: string | null, issue: string | null | undefined): RunWait | null =>
+  status === 'waiting' && Object.hasOwn(WAIT_OF, issue ?? '') ? WAIT_OF[issue!]! : null
+
 const stopped = ({ ready, state }: AgentStatus): WalletState | null => {
   if (!ready) return 'unavailable'
   return state === 'paused' || state === 'unavailable' ? state : null
@@ -106,7 +119,8 @@ export const hero_activity = (status: AgentStatus, hero: string | null): HeroAct
   const run = played.find(({ character_id }) => character_id === hero)
   if (run) {
     const { objective = null, issue } = run
-    return { status: halted ?? (run.status as WalletState), objective, notice: run_notice(run.status, issue), issue }
+    const [notice, wait] = [run_notice(run.status, issue), run_wait(run.status, issue)]
+    return { status: halted ?? (run.status as WalletState), objective, notice, wait, issue }
   }
   if (halted) return { status: halted, objective: null }
   return others_work(status, played.length, hero) ? null : { status: status.state, objective: null }
@@ -138,8 +152,8 @@ export type AgentActivity =
   | Readonly<{ kind: 'profession' | 'travel' | 'fight_entered' | 'fight_left' | 'dungeon_left' }>
   | Readonly<{ kind: 'experience'; gained: string }>
   | Readonly<{ kind: 'dungeon'; dungeon: string; room: number }>
-/** A run's line: it plays, it ended, or it names the help it needs from the player. */
-export type RunPhase = 'working' | 'ended' | RunNotice
+/** A run's line: it plays, it holds still for a named reason, it ended, or it names the help it needs from the player. */
+export type RunPhase = 'working' | 'ended' | RunNotice | RunWait
 /**
  * Every line of a hero's log. A fight's result and its loot come from its resolution row; a run and a
  * command come from the bot's pushed status. A run's `id` is the bot's; its `title` is its author's own
@@ -224,7 +238,8 @@ export const run_facts = ({ runs }: AgentStatus, hero: string): RunFacts | null 
   const run = runs.find(({ character_id, status }) => character_id === hero && PLAYED.includes(status))
   if (!run) return null
   const { id, objective, issue } = run
-  return { id, title: objective?.title ?? null, phase: run_notice(run.status, issue) ?? 'working' }
+  const phase = run_notice(run.status, issue) ?? run_wait(run.status, issue) ?? 'working'
+  return { id, title: objective?.title ?? null, phase }
 }
 /** Why the hero's last run ended by itself. The bot tells it until the hero starts again. */
 const ending_facts = ({ runs }: AgentStatus, hero: string): RunEnding | null =>

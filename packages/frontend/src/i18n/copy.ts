@@ -197,6 +197,7 @@ export type AppCopy = Readonly<{
   fight_hud: Readonly<Record<string, string>>
   admin_page: Readonly<Record<string, string>>
   mastery_page: Readonly<Record<string, unknown>>
+  packs_page: Readonly<Record<string, unknown>>
   airdrop_page: Readonly<Record<string, unknown>>
   gift_page: Readonly<Record<string, string>>
   leaderboard_page: Readonly<Record<string, string>>

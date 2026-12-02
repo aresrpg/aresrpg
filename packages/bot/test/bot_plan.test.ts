@@ -42,6 +42,18 @@ describe('behavior tree', () => {
     const next = evaluate_behavior(branch, empty_behavior_memory(), () => null)
     expect(next.status).toBe('waiting')
     expect(next.action).toBeUndefined()
+    // An authored wait names the condition that led to it, so its run can say why nothing happens.
+    const rest: Node = {
+      type: 'selector',
+      children: [{ type: 'sequence', children: [condition('hurt'), { type: 'wait' }] }, action('fight')],
+    }
+    expect(evaluate_behavior(rest, empty_behavior_memory(), () => true)).toMatchObject({
+      status: 'waiting',
+      because: 'hurt',
+    })
+    expect(evaluate_behavior<string, string>({ type: 'wait' }, empty_behavior_memory(), () => true).because).toBe(
+      undefined
+    )
   })
   test('nested sequence retains action successes but reevaluates conditions', () => {
     const tree: Node = { type: 'sequence', children: [condition('ready'), action('buy'), action('craft')] }

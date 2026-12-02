@@ -48,8 +48,9 @@ Useful observation packets include:
 | Intent | Result |
 | --- | --- |
 | `packet/market_observe` with `{ observation: { kind: 'offers', category, item_type, request } }` | Correlated `packet/market_slice` with live offers and pagination |
+| `packet/market_observe` with `{ observation: { kind: 'openings', boxes, request } }` (1 to 8 loot box template ids) | `packet/box_openings` with the 20 newest openings of those boxes, sent again when one opens |
 | `packet/market_prices_observe` with `{ observation: { item_type, id } }` | `packet/market_prices` with recorded daily sales and supply |
-| `packet/leaderboard_observe` with `{ observation: { metric, id } }` | Current monthly standings and personal rank |
+| `packet/leaderboard_observe` with `{ observation: { metric, period, id } }` | Monthly or all-time standings and personal rank |
 | `packet/inspection_request` | One correlated player/equipment profile |
 | `packet/fight_preview` / `packet/spectate` | Eligible nearby fight state |
 
@@ -64,7 +65,7 @@ Complete wire examples (send only after authentication):
 ```
 
 ```json
-{"type":"packet/leaderboard_observe","observation":{"metric":"jobs","id":3}}
+{"type":"packet/leaderboard_observe","observation":{"metric":"jobs","period":"month","id":3}}
 ```
 
 Send an explicit null observation when finished; repeat for each active observation type:

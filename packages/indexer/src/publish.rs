@@ -36,10 +36,10 @@ pub struct Publication {
     pub payload: String,
 }
 
-/// One sales-history row for one address's zset.
+/// One retained history row: a sale in one address's zset, or an opening in one loot box's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SalesRow {
-    pub address: Addr,
+    pub key: String,
     pub ts_ms: u64,
     pub member: String,
 }
@@ -595,6 +595,20 @@ fn route_game_events(wire: &mut Wire, tx: &TxView<'_>, game: &str) -> anyhow::Re
                 Some(events::zone_topic(world, x, z))
             })
             .flatten();
+        // The newest openings of each loot box are retained beside the sales: a page shows them
+        // to a visitor who was not watching when they happened.
+        if routed.kind == "LootBoxOpened" {
+            let mut row = routed.data.clone();
+            row["ts_ms"] = json!(wire.ts_ms);
+            wire.sales.push(SalesRow {
+                key: format!(
+                    "openings:{}",
+                    row["box_template"].as_str().unwrap_or_default()
+                ),
+                ts_ms: wire.ts_ms,
+                member: format!("{}:{}:{}|{row}", wire.ckpt, tx.tx_index, event.index),
+            });
+        }
         wire.publish(
             zone.into_iter().chain([routed.topic]),
             tx.tx_index,
@@ -717,7 +731,7 @@ fn push_sale(
         data["side"] = json!(side);
         data["counterparty"] = json!(counterparty.map(|a| a.hex()));
         wire.sales.push(SalesRow {
-            address,
+            key: format!("sales:{}", address.hex()),
             ts_ms,
             member: format!("{coordinate}|{data}"),
         });

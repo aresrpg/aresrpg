@@ -369,3 +369,29 @@ fn character_changes_deletions_and_dungeon_runs_invalidate_once() {
         );
     }
 }
+
+#[test]
+fn a_loot_box_opening_is_published_and_retained_under_its_box() {
+    let opened = OwnedTx {
+        events: vec![game_event(
+            "loot_box",
+            "LootBoxOpened",
+            &(id(230), id(231), 1u32, addr(7)),
+        )],
+        ..tx()
+    };
+    let writes = run(std::slice::from_ref(&opened));
+    let rows = sales(&writes);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].0, format!("openings:{}", id(230).hex()));
+    let (coordinate, row) = rows[0].1.split_once('|').unwrap();
+    assert_eq!(coordinate, "100:0:0");
+    let row: Value = serde_json::from_str(row).unwrap();
+    assert_eq!(row["rolled_template"], id(231).hex());
+    assert_eq!(row["opener"], addr(7).hex());
+    assert_eq!(row["amount"], 1);
+    assert!(row["ts_ms"].is_u64());
+    assert!(published(&writes)
+        .iter()
+        .any(|(channel, payload)| channel == "evt:economy" && payload["type"] == "LootBoxOpened"));
+}

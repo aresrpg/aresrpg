@@ -103,4 +103,4 @@ export const character_delete = async (
   return { digest: receipt_digest(receipt) }
 }
 
-export { LOOT_BOX_BATCH_LIMIT } from './loot_boxes.ts'
+export { LOOT_BOX_BATCH_LIMIT, type BoxRoll } from './loot_boxes.ts'

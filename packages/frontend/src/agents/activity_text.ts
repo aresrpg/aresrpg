@@ -41,7 +41,14 @@ import { titleize } from '../content/titles.ts'
 import { items_by_type } from '../content/items.ts'
 import { copy_text, format_text, type AppCopy } from '../i18n/copy.ts'
 
-import { hero_whereabouts, type HeroActivity, type HeroEvent, type RunHead, type RunPhase } from './activity.ts'
+import {
+  hero_whereabouts,
+  type HeroActivity,
+  type HeroEvent,
+  type RunHead,
+  type RunPhase,
+  type RunWait,
+} from './activity.ts'
 
 /**
  * The colour family of a line: `agent` is what the agent did, `chain` anything on chain or in SUI, `gain` and `loss`
@@ -75,6 +82,7 @@ const said =
 /** The run's own title, in its author's words; a run of a retired shape has none and reads "Activity". */
 export const run_title = (copy: AppCopy, title: string | null | undefined): string =>
   title || agent_text(copy, 'activity_other')
+const holding = (phase: RunPhase): phase is RunWait => phase === 'run_wait_health' || phase === 'run_wait_fight'
 /** A run's state in words; a blocker is the one sentence of `run_notice`, and
  * a run that ended by itself the one sentence of its ending. */
 const phase_text = (
@@ -83,6 +91,7 @@ const phase_text = (
   ending?: RunHead['ending']
 ): Pick<ActivityText, 'result' | 'tone'> => {
   if (phase === 'working') return { result: agent_text(copy, 'position_running') }
+  if (holding(phase)) return { result: agent_text(copy, phase) }
   if (phase === 'ended') return { result: agent_text(copy, ending ? `run_ended_${ending}` : 'run_state_stopped') }
   return { result: agent_text(copy, `run_notice_${phase}`), tone: 'alert' }
 }
@@ -92,6 +101,7 @@ export const run_state = (
   { phase, ending }: Pick<RunHead, 'phase' | 'ending'>
 ): Look & Readonly<{ word: string }> => {
   if (phase === 'working') return { word: agent_text(copy, 'position_running'), icon: Play, hue: 'agent' }
+  if (holding(phase)) return { word: ui_text(copy, 'agent_activity_waiting'), icon: Hourglass, hue: 'agent' }
   if (phase !== 'ended') return { word: agent_text(copy, 'run_state_blocked'), icon: CircleAlert, hue: 'loss' }
   return ending
     ? { word: agent_text(copy, 'position_finished'), icon: CircleCheck, hue: 'gain' }
@@ -115,6 +125,8 @@ const COMMANDS: Readonly<Record<string, Command>> = Object.freeze({
   equip_tool: { key: 'command_equip', icon: Shirt, hue: 'agent' },
   open_loot_boxes: { key: 'command_loot', icon: PackageOpen, hue: 'agent' },
   claim_loot: { key: 'command_loot', icon: PackageOpen, hue: 'agent' },
+  buy_card_packs: { key: 'command_loot', icon: PackageOpen, hue: 'chain' },
+  sell_card: { key: 'command_card_sell', icon: HandCoins, hue: 'chain' },
   use_consumable: { key: 'command_consumable', icon: FlaskConical, hue: 'agent' },
   raise_stats: { key: 'command_points', icon: ChevronsUp, hue: 'agent' },
   raise_spell: { key: 'command_points', icon: ChevronsUp, hue: 'agent' },
@@ -211,6 +223,12 @@ export const now_mark = (state: keyof typeof NOW): Look => NOW[state]!
 const PLAYING: readonly string[] = ['active', 'waiting']
 const ACTING: readonly string[] = ['fight', 'dungeon', ...PLAYING]
 
+/** The one sentence under what a hero does now: its run's blocker, else why its run holds still. */
+const under = (copy: AppCopy, shown: string, activity: HeroActivity | null): Pick<ActivityText, 'result' | 'tone'> => {
+  if (activity?.notice) return { result: agent_text(copy, `run_notice_${activity.notice}`), tone: 'alert' }
+  return shown === 'waiting' && activity?.wait ? { result: agent_text(copy, activity.wait) } : {}
+}
+
 /**
  * What a hero does right now, never a line of history. A fight or a dungeon the hero is in says the most while the
  * bot plays it or has not spoken; otherwise the bot's word for the hero, else where its chain row places it. A run's
@@ -229,7 +247,7 @@ export const current_text = (
   const notice = activity?.notice
   return {
     action: ui_text(copy, `agent_activity_${shown}`),
-    ...(notice ? { result: agent_text(copy, `run_notice_${notice}`), tone: 'alert' as const } : {}),
+    ...under(copy, shown, activity),
     ...NOW[shown],
     acting: ACTING.includes(shown) && !notice,
   }

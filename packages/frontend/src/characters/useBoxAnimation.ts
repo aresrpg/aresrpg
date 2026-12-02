@@ -11,8 +11,9 @@ import { BOX_CHARGE_MS, BOX_BURST_MS, BOX_LAND_MS, BOX_SPIN_MS } from './box_car
 
 export type BoxPhase = 'pending' | 'charging' | 'burst' | 'spinning' | 'reveal'
 
-/** One presentation clock; receipts name the reward, never the animation. */
-export const useBoxAnimation = (identity: string | null, box: string) => {
+/** One presentation clock; receipts name the reward, never the animation. A `staged` opening is drawn by
+ *  its own act, which ends it through `skip`: the clock then holds the charge and plays no cue of its own. */
+export const useBoxAnimation = (identity: string | null, box: string, staged = false) => {
   const [images, set_images] = useState<Readonly<{ box: string; loaded: boolean }> | null>(null)
   const ready = images?.box === box
   const spinning = box_rewards(box).length > 1
@@ -59,6 +60,7 @@ export const useBoxAnimation = (identity: string | null, box: string) => {
     // eslint-disable-next-line functional/immutable-data -- This ref owns cancellation for the current presentation lifetime.
     stop.current = cancel
     if (motion.matches || !images?.loaded) finish()
+    else if (staged) set_phase('charging')
     else {
       set_phase('charging')
       // eslint-disable-next-line functional/immutable-data -- These timers belong only to this effect and are all cleared on teardown.
@@ -78,12 +80,13 @@ export const useBoxAnimation = (identity: string | null, box: string) => {
       cancel()
       motion.removeEventListener('change', change)
     }
-  }, [identity, spinning, ready, images?.loaded])
+  }, [identity, spinning, ready, images?.loaded, staged])
   useEffect(() => {
+    if (staged) return
     if (phase === 'charging') play_audio('cast_charge_water', 0.22)
     if (phase === 'burst') play_audio('button_confirm', 0.17)
     if (phase === 'reveal') play_audio('level_up')
-  }, [phase])
+  }, [phase, staged])
   const skip = useCallback((): void => {
     stop.current()
     set_phase('reveal')

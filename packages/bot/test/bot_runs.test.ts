@@ -407,10 +407,12 @@ describe('behavior tally', () => {
         status: success ? { success } : { success, error: { message: 'fixture abort' } },
         gasUsed: { computationCost: '20', storageCost: '5', storageRebate: '2' },
       },
+      // A harvest names what it gave: the tally counts items from this event only.
+      events: [{ type: '0x1::gathering::ResourceGathered', json: { item_type: resource.item_type, quantity: '3' } }],
     },
   })
 
-  test('a run pays until its receipts reach the cap, then ends: its tally is the sum of the receipts', async () => {
+  test('a run pays until its receipts reach the cap, then ends: its tally is the sum of the receipts and of what they gave', async () => {
     const f = await fixture()
     const start = (script: BehaviorScript, idempotency_key: string) =>
       f.control.start_behavior(f.grant, { idempotency_key, script })
@@ -463,9 +465,17 @@ describe('behavior tally', () => {
     expect(ended).toMatchObject({ status: 'completed', issue: 'fee_cap_reached', last_command_id: last })
     expect((await f.store.read<Command>(`command:${last}`))?.status).toBe('completed')
     expect(told_run(ended)).toMatchObject({ status: 'completed', fees_mist: '69', dungeon_runs: 0 })
+    // Two harvests completed and one failed: only the completed ones gave items. The hero's experience
+    // is kept once, as it stood at the first look, so its owner's page derives the gain from the hero's row.
+    expect(told_run(ended)).toMatchObject({
+      items: { [resource.item_type]: 6 },
+      start: { experience: character.experience, jobs: character.jobs },
+    })
+    expect('in_dungeon' in told_run(ended)).toBe(false)
     // A new start of the same hero is a new run: its tally starts at zero, the wallet's total stays.
     const again = await start(capped_gather, 'capped-again')
-    expect(run_tally(await f.run(again.id)).fees_mist).toBe('0')
+    expect(run_tally(await f.run(again.id))).toMatchObject({ fees_mist: '0' })
+    expect(run_tally(await f.run(again.id)).items).toBeUndefined()
     expect((await f.store.read<Lane>(f.key))?.fees_mist).toBe('69')
     await f.runtime.stop()
   })

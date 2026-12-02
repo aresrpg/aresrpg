@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available
 // © 2026 Sceat — All rights reserved. See LICENSE.
 
-import type {
-  LeaderboardEntry,
-  LeaderboardMetric,
-  LeaderboardObservation,
-  LeaderboardSnapshot,
-} from '@aresrpg/protocol'
+import type { Leaderboard, LeaderboardEntry, LeaderboardObservation, LeaderboardSnapshot } from '@aresrpg/protocol'
 
 import { create_watcher, type Pubsub } from '../pubsub_bus.ts'
 import { enrich_entries } from '../reads/enrich_leaderboard.ts'
@@ -22,7 +17,7 @@ const CHANNEL = channels.leaderboards
 const REFRESH_MS = 5_000
 
 /** The enriched leaderboard as one viewer sees it, from two process-wide samples taken at most once per
- *  refresh: the window, one per metric for every socket, and the viewer's own row, one per metric and
+ *  refresh: the window, one per board for every socket, and the viewer's own row, one per board and
  *  address. A part that did not change keeps its identity. Optional enrichment has a short shared
  *  deadline; failed names cannot stall scores. */
 export const create_leaderboards = ({
@@ -30,25 +25,26 @@ export const create_leaderboards = ({
   pubsub,
   resolve_name = async () => null,
 }: Readonly<{ graph: Graph; pubsub: Pick<Pubsub, 'graph'>; resolve_name?: ResolveName }>) => {
-  const window = sampled_read(async (metric) => {
-    const snapshot = await pubsub.graph.leaderboard({ metric: metric as LeaderboardMetric, id: 0 })
+  const window = sampled_read(async (key) => {
+    const snapshot = await pubsub.graph.leaderboard({ ...(JSON.parse(key) as Leaderboard), id: 0 })
     return {
       ...snapshot,
       entries: await enrich_entries(graph, resolve_name, snapshot.observation.metric, snapshot.entries),
     }
   }, REFRESH_MS)
   const own = sampled_read(async (key) => {
-    const [metric, address] = JSON.parse(key) as [LeaderboardMetric, string]
-    const entry = await pubsub.graph.leaderboard_rank(metric, address)
-    return entry ? (await enrich_entries(graph, resolve_name, metric, [entry]))[0]! : null
+    const [board, address] = JSON.parse(key) as [Leaderboard, string]
+    const entry = await pubsub.graph.leaderboard_rank(board, address)
+    return entry ? (await enrich_entries(graph, resolve_name, board.metric, [entry]))[0]! : null
   }, REFRESH_MS)
   return async (
-    metric: LeaderboardMetric,
+    { metric, period }: Leaderboard,
     viewer: string | null
   ): Promise<Readonly<{ window: LeaderboardSnapshot; self: LeaderboardEntry | null }>> => {
+    const board: Leaderboard = { metric, period }
     const [snapshot, self] = await Promise.all([
-      window(metric),
-      viewer === null ? null : own(JSON.stringify([metric, viewer])),
+      window(JSON.stringify(board)),
+      viewer === null ? null : own(JSON.stringify([board, viewer])),
     ])
     return { window: snapshot, self }
   }
@@ -80,7 +76,7 @@ export default {
       running.add(observation)
       void (async () => {
         // The window and the viewer's own row (none for an open socket), stamped with this request.
-        const read = await leaderboards(observation.metric, viewer)
+        const read = await leaderboards(observation, viewer)
         if (!valid() || unchanged(observation, read)) return
         sent = { observation, ...read }
         send({ type: 'packet/leaderboard', snapshot: { ...read.window, observation, self: read.self } })

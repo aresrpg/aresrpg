@@ -3,8 +3,8 @@
 
 import {
   LEADERBOARD_LIMIT,
+  type Leaderboard,
   type LeaderboardEntry,
-  type LeaderboardMetric,
   type LeaderboardObservation,
   type LeaderboardSnapshot,
 } from '@aresrpg/protocol'
@@ -12,6 +12,9 @@ import {
 const META_KEY = 'leaderboards:meta'
 const PENDING_KEY = 'leaderboards:pending'
 const MAX_TOTAL = (1n << 128n) - 1n
+
+/** Where the indexer keeps one board: `<key>:rank` and `<key>:totals`. */
+const board_key = ({ metric, period }: Leaderboard): string => `leaderboards:${metric}:${period}`
 
 type RedisRead = Readonly<{ call?: (command: string, ...args: readonly (string | number)[]) => Promise<unknown> }>
 type Meta = Readonly<{ checkpoint: number; timestamp_ms: number; reset_at_ms: number }>
@@ -74,7 +77,7 @@ export const get_leaderboard = async (
 ): Promise<LeaderboardSnapshot> => {
   const { meta, value: members } = await stable_read(
     redis,
-    (call) => call('ZRANGE', `leaderboards:${observation.metric}:rank`, 0, LEADERBOARD_LIMIT - 1) as Promise<string[]>
+    (call) => call('ZRANGE', `${board_key(observation)}:rank`, 0, LEADERBOARD_LIMIT - 1) as Promise<string[]>
   )
   return {
     observation,
@@ -89,10 +92,10 @@ export const get_leaderboard = async (
 /** One address's own row in one ranking, or null while it has no score. */
 export const get_leaderboard_rank = async (
   redis: RedisRead,
-  metric: LeaderboardMetric,
+  board: Leaderboard,
   address: string
 ): Promise<LeaderboardEntry | null> => {
-  const key = `leaderboards:${metric}`
+  const key = board_key(board)
   const { value } = await stable_read(redis, async (call) => {
     const score = (await call('HGET', `${key}:totals`, address)) as string | null
     if (!score) return { entry: null }

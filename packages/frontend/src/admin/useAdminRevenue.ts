@@ -38,13 +38,25 @@ export type AdminRevenue = Readonly<{
   error: string | null
   refresh: () => void
   claim: () => void
+  /** The community reserve's vested KARES: what its treasury may take now, null until the chain answers. */
+  community_claimable: bigint | null
+  /** The connected wallet is the reserve's treasury, something is vested and no transaction runs. */
+  community_ready: boolean
+  community_claiming: boolean
+  claim_community: () => void
 }>
 
 export const useAdminRevenue = (copy: Readonly<Record<string, string>>): AdminRevenue => {
-  const { state: finance } = useFinance({ network: env.network, rpc_url: env.sui_rpc_url })
-  const claim_blocked = finance.snapshot?.pool.active !== true
   const wallet = useAppStore((state) => state.external_wallet)
   const session = sui_session(wallet.session)
+  const { state: finance, dispatch: finance_dispatch } = useFinance(
+    { network: env.network, rpc_url: env.sui_rpc_url },
+    session,
+    translated(copy, 'community_claimed', 'Community KARES claimed')
+  )
+  const claim_blocked = finance.snapshot?.pool.active !== true
+  const community = finance.snapshot?.community
+  const community_claiming = finance.request?.kind === 'execute'
   const [royalties, set_royalties] = useState<readonly MarketplaceRoyalty[]>([])
   const [treasury_mist, set_treasury] = useState<bigint | null>(null)
   const [reading, set_reading] = useState(false)
@@ -142,6 +154,12 @@ export const useAdminRevenue = (copy: Readonly<Record<string, string>>): AdminRe
     error: wallet.error ?? error,
     refresh,
     claim,
+    community_claimable: community?.claimable ?? null,
+    community_ready:
+      !!community && session?.address === community.treasury && community.claimable > 0n && !community_claiming,
+    community_claiming,
+    claim_community: () =>
+      finance_dispatch({ type: 'request', request: { kind: 'execute', action: { kind: 'claim_community' } } }),
   })
 }
 

@@ -819,6 +819,9 @@ admin_page:
   revenue_over_time_body: Toda a receita do protocolo por origem
   item_royalties: Royalties de itens
   character_royalties: Royalties de personagens
+  community_vested: 'KARES da comunidade liberados'
+  claim_community: 'Resgatar KARES'
+  community_claimed: 'KARES da comunidade resgatados'
   character_creation_revenue: Criação de personagens
   kolizeum_revenue: Taxas do Kolizeum
   tournament_revenue: Taxas de torneio registradas
@@ -1426,6 +1429,7 @@ encyclopedia_page:
   consumable_reset_spells: Redefinir pontos de feitiço
   consumable_recall: Retorna ao portal do mundo
   consumable_city: Viaja para a Cidade de {{city}}
+  key_opens: 'Abre {{dungeon}} no portal da Cidade de {{city}}. É gasta ao entrar.'
   consumable_loot_box: Abre uma recompensa aleatória
   consumable_reward_heading: RECOMPENSA
   consumable_rewards: RECOMPENSAS POSSÍVEIS
@@ -2188,6 +2192,39 @@ item_categories:
   weapon: Arma
   tool: Ferramenta
   relic_slot: Relíquia {{number}}
+packs_page:
+  title: 'Pacotes de cartas'
+  line: 'Compre um pacote e ele abre na hora. Guarde a carta, anuncie ou venda de volta.'
+  closed: 'Os pacotes de cartas ainda não estão abertos.'
+  loading: 'Carregando'
+  pot: 'Pote da casa'
+  kares: '{amount} KARES'
+  pick_tier: 'Pacote'
+  not_sold: 'Não está à venda'
+  tier_not_sold: 'Este pacote ainda não está à venda.'
+  open_count: 'Abrir {count}'
+  balance: 'Você tem {amount} KARES.'
+  low_balance: 'Você tem {amount} KARES. Não é suficiente para este pacote.'
+  sign_in: 'Entre para abrir pacotes.'
+  holds: 'O que um pacote contém'
+  sells_for: 'Revende por {amount} KARES'
+  grade_common: 'Comum'
+  grade_rare: 'Rara'
+  grade_epic: 'Épica'
+  grade_legendary: 'Lendária'
+  grade_secret: 'Secreta'
+  pulls: 'Aberturas recentes'
+  pulls_empty: 'Nenhum pacote foi aberto ainda.'
+  my_cards: 'Minhas cartas'
+  my_cards_empty: 'Você ainda não tem cartas.'
+  sell_back: 'Vender de volta · {amount} KARES'
+  confirm_sell: 'Confirmar · {amount} KARES'
+  out_of_funds: 'Sem fundos no momento, tente mais tarde'
+  list: 'Anunciar no mercado'
+  sold: 'Carta vendida de volta'
+  spell_caption: 'Feitiço de Yajin · nível {level}'
+  market_band_line: 'Abra um pacote, guarde a carta ou venda de volta.'
+  market_band_cta: 'Abrir pacotes'
 kares_page:
   ledger_intro: 'O token das recompensas, do staking e das caixas de AresRPG. Emitido uma vez: cada queima reduz a oferta.'
   buy_aftermath: 'Comprar na Aftermath'
@@ -2315,15 +2352,12 @@ leaderboard_page:
   unclaimed: Não resgatado
   reset_in: Reinício {{time}}
   xp: XP de combate
-  kills: Monstros derrotados
-  dungeons: Masmorras
   jobs: XP de profissão
   marketplace: Mercado
-  kolizeum: Kolizeum
-  zones: Descobertas
-  feeding: Alimentação de mascotes
-  gathering: Coleta
   category: Categoria
+  period: 'Período'
+  period_month: 'Este mês'
+  period_all: 'Desde sempre'
   user: Usuário
   score: Pontuação
   you: Você
@@ -2333,14 +2367,8 @@ leaderboard_page:
   retry: Tentar novamente
   suins_hint: 'Nomes SuiNS padrão verificados aparecem como identificadores. Sem nome verificado, o endereço da carteira é exibido.'
   xp_description: XP obtido em vitórias por todos os seus personagens. Transferências nunca movem o crédito ganho.
-  kills_description: Monstros inimigos derrotados em vitórias, contados uma vez por combate para cada endereço vencedor.
-  dungeons_description: Salas finais concluídas, contadas uma vez por combate para cada endereço que concluiu.
   jobs_description: XP de coleta e fabricação obtido por todos os seus personagens. Forjamagia não concede XP.
   marketplace_description: Valor bruto em SUI de compras e vendas no mercado, incluindo personagens.
-  kolizeum_description: SUI pago por vitórias no Kolizeum, incluindo apostas devolvidas.
-  zones_description: Primeiras descobertas de zonas compartilhadas. Renovar uma zona não conta.
-  feeding_description: Alimentações bem-sucedidas de mascotes. A quantidade de alimento não multiplica a pontuação.
-  gathering_description: Unidades de recursos coletadas, incluindo bônus de coleta rara.
   job_FARMER: Fazendeiro
   job_HERBALIST: Herborista
   job_MINER: Mineiro
@@ -3262,6 +3290,7 @@ agent_page:
   command_craft: 'Fabricar'
   command_equip: 'Trocar equipamento'
   command_loot: 'Abrir espólio'
+  command_card_sell: 'Vender uma carta de volta'
   command_consumable: 'Usar um consumível'
   command_points: 'Gastar pontos'
   command_create: 'Criar um herói'
@@ -3277,6 +3306,19 @@ agent_page:
   run_notice_requirement: 'Falta a este herói uma ferramenta, um nível ou materiais para esta atividade. Dê o que ele precisa ou escolha outra atividade.'
   run_notice_plan: 'Seu bot precisa de um novo plano para esta atividade. Pare e inicie de novo, ou peça ao seu cliente de IA para ajustá-la.'
   run_notice_place: 'Ele não consegue chegar a pé a esse lugar de onde está. Pare-o e escolha outro lugar.'
+  run_wait_health: 'Recupera vida antes do próximo combate.'
+  run_wait_fight: 'Espera um companheiro terminar o combate.'
+  totals_since: 'Desde o início deste plano'
+  totals_experience: 'Experiência'
+  totals_items: 'Itens ganhos'
+  totals_fights: 'Combates vencidos'
+  totals_fees: 'Taxas de rede'
+  totals_lost: 'Perdidos'
+  totals_none: 'Nada ainda'
+  map_zoom_in: 'Aproximar'
+  map_zoom_out: 'Afastar'
+  map_fights: 'Combates aqui: {fights}'
+  totals_players: 'Jogadores'
   run_ended_objective_reached: 'Atingiu a meta que você definiu.'
   run_ended_fee_cap_reached: 'Atingiu o limite de taxas que você definiu.'
   run_ended_run_cap_reached: 'Concluiu as corridas que você pediu.'
@@ -3374,7 +3416,7 @@ site:
   market: 'Mercado'
   play: 'Jogar'
   agent: 'IA'
-  staking: 'Staking'
+  staking: 'Ganhar'
   leaderboards: 'Classificações'
   portfolio: 'Portfólio'
   footer_learn: 'Aprender'

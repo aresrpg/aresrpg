@@ -15,16 +15,20 @@ export const consumable_effect_text = (consumable: ConsumableEffect, text: Encyc
   return text('consumable_loot_box')
 }
 
-export const ConsumableEffectSection = ({
+/** What using an item does, in one line: a consumable's effect, or the line its caller derived
+ * (`key_effect_text` in the game, which alone holds the world and dungeon tables). */
+export const ItemEffectSection = ({
   consumable,
+  effect: derived = null,
   text,
-}: Readonly<{ consumable?: ConsumableEffect; text: EncyclopediaText }>) => {
-  if (!consumable) return null
+}: Readonly<{ consumable?: ConsumableEffect; effect?: string | null; text: EncyclopediaText }>) => {
+  const effect = consumable ? consumable_effect_text(consumable, text) : derived
+  if (!effect) return null
   return (
-    <section className="flex flex-col gap-2" data-consumable-effect="">
+    <section className="flex flex-col gap-2" data-item-effect="">
       <span className="text-[9px] font-semibold tracking-[0.25em] text-faint uppercase">{text('effects')}</span>
       <div className="border-l-2 border-l-[#ff66b2]/40 bg-white/3 px-3 py-2 text-[10px] tracking-wide text-[#ff66b2]">
-        {consumable_effect_text(consumable, text)}
+        {effect}
       </div>
     </section>
   )

@@ -85,7 +85,7 @@ const wires = {
   game_state,
   indexing_health,
   resolve_name,
-  /** one sampled leaderboard read per metric for every socket of this pod */
+  /** one sampled leaderboard read per board for every socket of this pod */
   leaderboards: create_leaderboards({ graph, pubsub, resolve_name }),
 }
 

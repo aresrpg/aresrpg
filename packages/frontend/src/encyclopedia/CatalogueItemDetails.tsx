@@ -9,7 +9,8 @@ import { LootOdds } from '../components/LootOdds.tsx'
 import { encyclopedia_catalog, type ItemDetail } from '../content/catalog.ts'
 import { item_is_pet_food } from '../content/item_resource_filters.ts'
 
-import { ConsumableEffectSection } from './ConsumableEffectSection.tsx'
+import { ItemEffectSection } from './ItemEffectSection.tsx'
+import { key_effect_text } from './key_effect.ts'
 import type { EncyclopediaText } from './copy.ts'
 import { EncyclopediaItemIcon } from './EncyclopediaItemIcon.tsx'
 import { loot_box_is_random } from './loot_box.ts'
@@ -63,8 +64,10 @@ const ConsumableDetails = ({
   text: EncyclopediaText
 }>) => {
   const { consumable } = detail.item
-  if (!consumable) return null
-  if (consumable.type !== 'loot_box') return <ConsumableEffectSection consumable={consumable} text={text} />
+  if (consumable?.type !== 'loot_box')
+    return (
+      <ItemEffectSection consumable={consumable} effect={key_effect_text(detail.item.item_type, text)} text={text} />
+    )
   const random = loot_box_is_random(consumable.rewards)
   const total = consumable.rewards.reduce((sum, row) => sum + row.weight, 0)
   return (

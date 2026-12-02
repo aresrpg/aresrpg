@@ -12,10 +12,11 @@
 import { EventEmitter } from 'node:events'
 
 import type { Redis } from 'ioredis'
+import { BOX_OPENINGS_ROWS } from '@aresrpg/protocol'
 import type {
   AdminBucket,
+  Leaderboard,
   LeaderboardEntry,
-  LeaderboardMetric,
   LeaderboardObservation,
   LeaderboardSnapshot,
   MarketVolume,
@@ -69,11 +70,16 @@ export type BusRedis = Pick<
   | 'disconnect'
 >
 
+/** Emitted on a bus's own emitter each time its subscriber connection is ready: at first, and again after
+ * a reconnect. A watcher that depends on having missed nothing asks again on it. */
+export const BUS_READY = Symbol('bus subscriber ready')
+
 export type Bus = {
   emitter: EventEmitter
   subscribe: (channel: string) => Promise<void>
   unsubscribe: (channel: string) => Promise<void>
-  publish: (channel: string, payload: unknown) => Promise<void>
+  /** Resolves how many subscribed connections received it across the cluster; null when it failed. */
+  publish: (channel: string, payload: unknown) => Promise<number | null>
   close: () => void
 }
 
@@ -81,12 +87,14 @@ export type Bus = {
  *  the indexer's voice alone (read-only law, now mechanical). */
 export type GraphBus = Omit<Bus, 'publish'> & {
   leaderboard: (observation: LeaderboardObservation) => Promise<LeaderboardSnapshot>
-  leaderboard_rank: (metric: LeaderboardMetric, address: string) => Promise<LeaderboardEntry | null>
+  leaderboard_rank: (board: Leaderboard, address: string) => Promise<LeaderboardEntry | null>
   /** Latest checkpoint the bound indexer committed to both graph and its redis. */
   indexed_checkpoint: () => Promise<number | null>
   indexed_state: () => Promise<IndexedState | null>
   /** Immutable retained sale rows for one player, newest first. */
   sales_history: (address: string) => Promise<readonly string[]>
+  /** The retained opening rows of one loot box template, newest first. */
+  box_openings: (box_template: string) => Promise<readonly string[]>
   market_prices: (item_type: string, now_ms: number) => Promise<MarketPriceSnapshot>
   market_volume: (now_ms: number) => Promise<MarketVolume | null>
   /** Stored daily average-price change per item type that sold on both of the last two full days. */
@@ -195,6 +203,9 @@ const create_bus = ({
   const pending_unsubscriptions = new Map<string, ReturnType<typeof setTimeout>>()
   let closed = false
 
+  subscriber.on('ready', () => {
+    if (!closed) emitter.emit(BUS_READY)
+  })
   subscriber.on('message', (channel: string, raw: string) => {
     try {
       const payload = JSON.parse(raw) as EventEnvelope
@@ -279,9 +290,10 @@ const create_bus = ({
     // one here, because most callers discard it and an unobserved rejection exits the process.
     publish: async (channel, payload) => {
       try {
-        await publisher.publish(channel, JSON.stringify(payload))
+        return await publisher.publish(channel, JSON.stringify(payload))
       } catch (error) {
         log.warn({ channel, error: (error as Error).message }, 'publish failed')
+        return null
       }
     },
     close: () => {
@@ -314,6 +326,7 @@ export const create_graph_bus = ({
   return {
     ...doors,
     sales_history: (address) => publisher.zrevrange(`sales:${address}`, 0, 499),
+    box_openings: (box_template) => publisher.zrevrange(`openings:${box_template}`, 0, BOX_OPENINGS_ROWS - 1),
     market_prices: sampled_read(async (item_type, now_ms) => {
       const [history, total_units] = await Promise.all([
         get_market_prices(publisher, item_type, now_ms).catch((error: unknown) => {
@@ -338,7 +351,7 @@ export const create_graph_bus = ({
     analytics_cumulative_counts: (key, maxes) =>
       Promise.all([...maxes.map((max) => publisher.zcount(key, 0, max)), publisher.zcard(key)]),
     leaderboard: (observation) => get_leaderboard(publisher, observation),
-    leaderboard_rank: (metric, address) => get_leaderboard_rank(publisher, metric, address),
+    leaderboard_rank: (board, address) => get_leaderboard_rank(publisher, board, address),
     indexed_checkpoint: async () => {
       try {
         return parse_indexed_checkpoint(await publisher.get(INDEXED_CHECKPOINT_KEY))

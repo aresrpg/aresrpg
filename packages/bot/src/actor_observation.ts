@@ -22,7 +22,8 @@ import {
 import { fight_planning } from './fight_planning.ts'
 import { character_observability } from './character_observability.ts'
 import { gameplay_knowledge, learned_spells } from './catalog.ts'
-import { arenas_view } from './arena_actions.ts'
+import { arenas_view, tournament_notices } from './arena_actions.ts'
+import { played_tournaments } from './behavior_plan.ts'
 import { fight_checkpoint_id, zone_checkpoint_id, gameplay_json, type GameplayContext } from './gameplay_context.ts'
 
 /** What the status reads from the actor: what the wallet holds and does, in a few kilobytes. A bag,
@@ -118,23 +119,35 @@ export const observation_reply = async (
   lane_facts: () => Promise<Readonly<Record<string, unknown>>>
 ) => {
   const view = detail_view(context.command.payload)
-  if (!view)
-    return without_nulls({ ...(await lane_facts()), ...actor_observation(context) }) as Readonly<
-      Record<string, unknown>
-    >
+  if (!view) {
+    const facts = await lane_facts()
+    // What the player should hear about without asking: an open tournament, or a registered hero that
+    // no running plan will play.
+    const notices = tournament_notices(context, (facts.runs ?? []) as Parameters<typeof tournament_notices>[1])
+    return without_nulls({
+      ...facts,
+      ...actor_observation(context),
+      ...(notices.length ? { notices } : {}),
+    }) as Readonly<Record<string, unknown>>
+  }
   const busy = view === 'market' ? await watch_market(actor, context) : null
   return busy ?? actor_observation(context)
 }
 
 /** A stored run of a retired shape holds no script: it is still listed, without an objective. */
 const script_of = (run: BehaviorRun) => run.script as BehaviorRun['script'] | undefined
-/** The wire shape of a run in `bot_observe`. */
-const observed_run = ({ id, character_id, status, issue }: BehaviorRun) => ({ id, character_id, status, issue })
+const run_row = ({ id, character_id, status, issue }: BehaviorRun) => ({ id, character_id, status, issue })
+/** The wire shape of a run in `bot_observe`: with the tournaments its tree plays by itself, when it plays any. */
+const observed_run = (run: BehaviorRun) => {
+  const tournaments = played_tournaments(script_of(run))
+  return tournaments.length ? { ...run_row(run), tournaments } : run_row(run)
+}
 /** A run as its owner is told it: the observed row, the objective its tree was authored with, and
  * what it paid in fees and how many dungeon runs it saw end since that tree was accepted. */
 export const told_run = (run: BehaviorRun) => {
-  const { fees_mist, dungeon_runs } = run_tally(run)
-  return { ...observed_run(run), objective: script_of(run)?.objective, fees_mist, dungeon_runs }
+  // `in_dungeon` is the tally's own folded slice; everything else is what the owner reads.
+  const { in_dungeon: _folded, ...tally } = run_tally(run)
+  return { ...run_row(run), objective: script_of(run)?.objective, ...tally }
 }
 
 type Owner = Pick<Command, 'bot_id'>

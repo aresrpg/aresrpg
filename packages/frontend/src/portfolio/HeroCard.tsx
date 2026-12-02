@@ -40,18 +40,21 @@ export type HeroMove = Readonly<{ label: string; run: () => void; disabled: bool
 
 /** A hero the account holds: who it is, how far it is, how strong its gear makes it, its one move, and its
  *  listing when the market takes it (`sell`: a bare hero of the game account, out of a fight). While it moves
- *  between the accounts (`moving`: what to say), the whole card waits and offers no action. */
+ *  between the accounts (`moving`: what to say), the whole card waits and offers no action. Each equipped
+ *  item opens its sheet (`inspect`). */
 export const HeroCard = ({
   copy,
   hero,
   move,
   sell,
+  inspect,
   moving = null,
 }: Readonly<{
   copy: AppCopy
   hero: CharacterRow
   move: HeroMove | null
   sell: (() => void) | null
+  inspect: (item_id: string) => void
   moving?: string | null
 }>) => {
   const numbers = useNumbers()
@@ -100,16 +103,19 @@ export const HeroCard = ({
             {hero.equipment.map((item) => {
               const icon = item_icon(item.item_type)
               return (
-                <li
-                  className="grid size-8 place-items-center rounded-ui border border-hair bg-surface-low p-0.75 text-xs/normal text-muted"
-                  key={item.id}
-                  title={item.name}
-                >
-                  {icon ? (
-                    <img className="size-full object-contain" src={icon} alt={item.name} />
-                  ) : (
-                    item.name.slice(0, 1).toUpperCase()
-                  )}
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="grid size-8 cursor-pointer place-items-center rounded-ui border border-hair bg-surface-low p-0.75 text-xs/normal text-muted transition-colors hover:border-line-strong hover:bg-surface focus-visible:border-orange focus-visible:outline-none"
+                    title={item.name}
+                    onClick={() => inspect(item.id)}
+                  >
+                    {icon ? (
+                      <img className="size-full object-contain" src={icon} alt={item.name} />
+                    ) : (
+                      item.name.slice(0, 1).toUpperCase()
+                    )}
+                  </button>
                 </li>
               )
             })}

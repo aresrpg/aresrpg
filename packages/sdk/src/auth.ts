@@ -34,6 +34,7 @@ import { friends_actions, type FriendsActions } from './friends.ts'
 import { party_actions, type PartyActions } from './party.ts'
 import { mastery_actions, type MasteryActions } from './mastery.ts'
 import { kares_actions, type KaresActions } from './kares_actions.ts'
+import { pack_actions, pack_admin, type PackActions } from './packs.ts'
 import {
   create_wallet_binding,
   installed_wallets,
@@ -91,6 +92,7 @@ export type AuthSession = Readonly<{
   party: PartyActions
   mastery: MasteryActions
   kares: KaresActions
+  packs: PackActions
   suins: SuinsActions
   set_agent_default: ReturnType<typeof create_agent_recall_reader>['set_suins_default']
   /** the character-upkeep chain hand — equipment, stats, spells, consumables, runes */
@@ -280,6 +282,10 @@ const create_wallet_session = (
     party: party_actions(sdk, { kiosk_cap }),
     mastery: mastery_actions(sdk, { address: account.address, kiosk_cap }),
     kares: kares_actions({ sdk, client: resolution_client, address: account.address }),
+    packs: Object.freeze({
+      ...pack_actions(sdk, { kiosk_cap, address: account.address }),
+      admin: pack_admin(sdk, { address: account.address, client: resolution_client }),
+    }),
     character: character_actions(sdk, { kiosk_cap }),
     read_character_checkpoint: (id, world) => read_checkpoint(client, sdk.game_type_package, id, world),
     read_item,

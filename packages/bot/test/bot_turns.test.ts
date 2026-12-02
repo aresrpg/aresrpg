@@ -20,6 +20,7 @@ import { encode_cell, mask_from_cells } from '../../fight/src/combat_grid.ts'
 import { actor_observation } from '../src/actor_observation.ts'
 import { actor_snapshot_transition, empty_snapshot } from '../src/actor_snapshot.ts'
 import { fight_planning } from '../src/fight_planning.ts'
+import { run_tally, tally_command, ZONES_KEPT } from '../src/behavior_tally.ts'
 
 import { put } from './fixture.ts'
 import { combat_fixture, fight_id, placement, row_of } from './fixture_fight.ts'
@@ -210,6 +211,42 @@ describe('combat runtime', () => {
     const returned = { ...context.snapshot.characters[0]!, custody: 'kiosk' as const, active_fight: undefined }
     await f.tick({ ...context, snapshot: { ...context.snapshot, characters: [returned] } })
     expect(await f.get_run()).toMatchObject({ status: 'completed', actions_started: 3 })
+    // A settled fight is counted from its certified receipt and from the fight itself: the seat's drops,
+    // that it was won, and the zone the fight stands in.
+    const settle = await f.get_command()
+    const drops = {
+      fight: fight_id,
+      fighter: String(settle.payload.fighter_idx),
+      drops: [{ item_type: 'fuwa_horn', qty: 2 }],
+    }
+    const receipt = { Transaction: { digest: 'settle', events: [{ type: '0x1::fight::DropsRolled', json: drops }] } }
+    const ended = row_of(fight.state())
+    const fought_at = (zone: number) => ({
+      ...settle,
+      receipt,
+      fight_baseline: {
+        ...ended,
+        contract: { ...(ended.contract as object), world: 'far', x: String(zone * 512), z: '0' },
+      },
+    })
+    type Tallied = Parameters<typeof run_tally>[0]
+    const once = run_tally(tally_command({} as Tallied, fought_at(0)))
+    expect([once.items, Object.values(once.won ?? {}), once.lost, once.zones]).toEqual([
+      { fuwa_horn: 2 },
+      [1],
+      undefined,
+      { 'far:0:0': 1 },
+    ])
+    // A roaming run remembers only the zones it fought in most recently; fighting again in one keeps it.
+    const visits = [...Array.from({ length: ZONES_KEPT }, (_, zone) => zone), 0, ZONES_KEPT]
+    const roaming = run_tally(visits.reduce((run, zone) => tally_command(run, fought_at(zone)), {} as Tallied))
+    const kept = Object.keys(roaming.zones ?? {})
+    expect([kept.length, kept.includes('far:0:0'), kept.includes('far:1:0'), roaming.zones?.['far:0:0']]).toEqual([
+      ZONES_KEPT,
+      true,
+      false,
+      2,
+    ])
     expect(calls).toEqual(['ready', 'turn', 'settle'])
     expect(packets).toHaveLength(1)
     expect(packets[0]).toMatchObject({ type: 'packet/fight_action', fight: fight_id })
@@ -298,6 +335,8 @@ describe('gameplay', () => {
       'resolve_ambush',
       'open_loot_boxes',
       'claim_loot',
+      'buy_card_packs',
+      'sell_card',
       'raise_stats',
       'raise_spell',
       'equip_item',

@@ -6,7 +6,7 @@ import type { LeaderboardMetric, LeaderboardEntry } from '@aresrpg/protocol'
 
 export const leaderboard_score = (score: string, metric: LeaderboardMetric, locale: string): string => {
   const amount = BigInt(score)
-  if (metric !== 'marketplace' && metric !== 'kolizeum') return amount.toLocaleString(locale)
+  if (metric !== 'marketplace') return amount.toLocaleString(locale)
   const whole = (amount / 1_000_000_000n).toLocaleString(locale)
   const fraction = (amount % 1_000_000_000n).toString().padStart(9, '0').replace(/0+$/, '')
   const separator =
@@ -17,7 +17,7 @@ export const leaderboard_score = (score: string, metric: LeaderboardMetric, loca
 /** Hytale's compact K/M scores; the row tooltip retains the exact amount. */
 export const compact_leaderboard_score = (score: string, metric: LeaderboardMetric, locale: string): string => {
   const amount = BigInt(score)
-  const money = metric === 'marketplace' || metric === 'kolizeum'
+  const money = metric === 'marketplace'
   const scale = money ? 1_000_000_000n : 1n
   if (amount < scale * 1_000n) return leaderboard_score(score, metric, locale)
   const formatted = new Intl.NumberFormat(locale, {

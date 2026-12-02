@@ -1,0 +1,283 @@
+/* SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available */
+/* © 2026 Sceat — All rights reserved. See LICENSE. */
+/* The card pack stage's screen-space overlays: the spell callout, speed lines, bars, flash and the verdict. */
+
+.ps-spell {
+  position: absolute;
+  left: 5%;
+  top: 12%;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  font-family: var(--ps-title);
+  transform-origin: 0 50%;
+}
+.ps-spell.ps-on {
+  animation: ps-spellin 0.28s steps(5) forwards;
+}
+@keyframes ps-spellin {
+  0% {
+    opacity: 0;
+    transform: translateX(-46px) skewX(-20deg) scale(1.5);
+  }
+  100% {
+    opacity: 1;
+    transform: skewX(-8deg);
+  }
+}
+.ps-spell small {
+  display: block;
+  font: 500 10.5px var(--ps-mono);
+  letter-spacing: 0.24em;
+  color: #cdb3ff;
+}
+.ps-spell b {
+  display: block;
+  font-size: clamp(22px, 3.5vw, 40px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow:
+    3px 3px 0 #0c0c0c,
+    -1px -1px 0 #0c0c0c,
+    1px -1px 0 #0c0c0c,
+    -1px 1px 0 #0c0c0c;
+}
+.ps-spell i {
+  display: block;
+  height: 5px;
+  margin-top: 5px;
+  background: #a56bff;
+  box-shadow: 3px 3px 0 #0c0c0c;
+}
+.ps-speed {
+  position: absolute;
+  inset: -20%;
+  opacity: 0;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at 42% 55%, transparent 0 5.2deg, #ffffff24 5.2deg 5.8deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 34%, #000 80%);
+  mask: radial-gradient(closest-side, transparent 34%, #000 80%);
+}
+.ps-bars i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #000;
+  z-index: 3;
+  transition: height 0.32s steps(6);
+}
+.ps-bars i:first-child {
+  top: 0;
+}
+.ps-bars i:last-child {
+  bottom: 0;
+}
+.pack-stage.ps-cine .ps-bars i {
+  height: 7.5%;
+}
+.ps-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.pack-stage.ps-flashing .ps-flash {
+  animation: ps-flashk 0.45s steps(5) forwards;
+}
+@keyframes ps-flashk {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ps-slams {
+  position: absolute;
+  top: 15%;
+  right: 5%;
+  width: 31%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+  z-index: 5;
+  pointer-events: none;
+  --sc: #f4b987;
+}
+.ps-slam {
+  display: none;
+  opacity: 0;
+  transform: scale(2.4) rotate(-4deg);
+  font-family: var(--ps-title);
+  color: #f6f4ee;
+  text-shadow:
+    3px 3px 0 #0c0c0c,
+    -1px -1px 0 #0c0c0c,
+    1px -1px 0 #0c0c0c,
+    -1px 1px 0 #0c0c0c;
+}
+.ps-slam.ps-on {
+  display: block;
+  animation: ps-slamin 0.3s steps(5) forwards;
+}
+@keyframes ps-slamin {
+  70% {
+    opacity: 1;
+    transform: scale(0.93) rotate(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+.ps-slam-grade b {
+  display: block;
+  font-size: clamp(28px, 4vw, 46px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.05;
+  color: var(--sc);
+}
+.ps-slam-grade span {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ps-slam-money.ps-on {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ps-slam-money b {
+  font-size: clamp(24px, 3.4vw, 38px);
+  font-family: var(--ps-mono);
+  font-weight: 700;
+  color: #ffd84a;
+  font-variant-numeric: tabular-nums;
+}
+.ps-coins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+.ps-coins i {
+  position: absolute;
+  top: -40px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffd84a;
+  border: 4px solid #0c0c0c;
+  box-shadow: inset -5px -4px 0 #c9951c;
+  scale: var(--s);
+  animation: ps-coink 1.4s steps(16) forwards;
+}
+@keyframes ps-coink {
+  0% {
+    transform: translateY(0) scaleX(1);
+  }
+  25% {
+    transform: translateY(190px) scaleX(0.2);
+  }
+  50% {
+    transform: translateY(380px) scaleX(1);
+  }
+  75% {
+    transform: translateY(570px) scaleX(0.2);
+  }
+  100% {
+    transform: translateY(780px) scaleX(1);
+  }
+}
+.ps-bigmult {
+  position: absolute;
+  left: 34%;
+  top: 30%;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  font: 700 clamp(84px, 15vw, 180px)/1 var(--ps-title);
+  color: var(--gc);
+  -webkit-text-stroke: 6px #0c0c0c;
+  paint-order: stroke fill;
+  text-shadow: 8px 8px 0 #0c0c0c;
+}
+.ps-bigmult.ps-on {
+  animation: ps-multk 1.7s steps(18) forwards;
+}
+@keyframes ps-multk {
+  0% {
+    opacity: 0;
+    transform: scale(4) rotate(-22deg);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(0.88) rotate(-8deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08) rotate(-8deg) translateY(-34px);
+  }
+}
+.pack-stage.ps-jackpot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 5px solid var(--gc);
+  z-index: 5;
+  pointer-events: none;
+  animation: ps-jackk 0.5s steps(2) infinite;
+}
+@keyframes ps-jackk {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (max-width: 760px) {
+  .ps-slam-grade b {
+    font-size: 26px;
+  }
+  .ps-slam-grade span {
+    display: none;
+  }
+  .ps-bigmult {
+    left: 30%;
+    top: 22%;
+  }
+  .ps-slams {
+    top: auto;
+    bottom: 196px;
+    left: 0;
+    right: 0;
+    width: auto;
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+    padding: 0 10px;
+  }
+  .ps-slam-money b {
+    font-size: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-slam.ps-on {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}

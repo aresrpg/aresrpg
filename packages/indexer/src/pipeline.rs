@@ -660,7 +660,7 @@ impl AresHandler {
         let mut writes: Vec<Write> = cypher.into_iter().map(Write::Graph).collect();
         for row in wire.sales {
             writes.push(Write::Sale {
-                key: format!("sales:{}", row.address.hex()),
+                key: row.key,
                 score: row.ts_ms,
                 member: row.member,
             });

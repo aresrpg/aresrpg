@@ -33,7 +33,9 @@ import { coin_of, receipt_personal_kiosk_cap, with_kiosk, with_personal_kiosk } 
 import { create_gas_ledger, gas_mist_from_receipt, log_transaction_receipt } from './gas.ts'
 import { GAS_BUDGET_MIST } from './gas_budget.ts'
 import {
+  bounded_request,
   create_transaction_execution,
+  RESPONSE_TIMEOUT_MS,
   type ExecutionCore,
   type TransactionLock,
   type TransactionStorage,
@@ -342,7 +344,8 @@ export function SDK({
     tx.setSenderIfNotSet(sender_address)
     if (budget !== 'estimate') tx.setGasBudgetIfNotSet(budget ?? GAS_BUDGET_MIST)
     try {
-      await tx.build({ client: sui_client as never })
+      // Nothing is signed or sent yet: a node that never answers ends here, and the caller may try again.
+      await bounded_request(() => tx.build({ client: sui_client as never }), RESPONSE_TIMEOUT_MS)
     } catch (error) {
       throw transaction_resolution_error(error)
     }

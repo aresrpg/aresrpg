@@ -822,6 +822,9 @@ admin_page:
   revenue_over_time_body: 按来源划分的协议总收入
   item_royalties: 物品版税
   character_royalties: 角色版税
+  community_vested: '已解锁的社区 KARES'
+  claim_community: '领取 KARES'
+  community_claimed: '已领取社区 KARES'
   character_creation_revenue: 角色创建
   kolizeum_revenue: 竞技场费用
   tournament_revenue: 已记录的锦标赛费用
@@ -1429,6 +1432,7 @@ encyclopedia_page:
   consumable_reset_spells: 重置技能点
   consumable_recall: 返回世界传送门
   consumable_city: 前往{{city}}城
+  key_opens: '在{{city}}城的传送门开启{{dungeon}}。进入时消耗。'
   consumable_loot_box: 打开随机奖励
   consumable_reward_heading: 奖励
   consumable_rewards: 可能获得的奖励
@@ -2191,6 +2195,39 @@ item_categories:
   weapon: 武器
   tool: 工具
   relic_slot: 遗物{{number}}
+packs_page:
+  title: '卡包'
+  line: '买下卡包即刻开启。卡牌可保留、上架或卖回。'
+  closed: '卡包尚未开放。'
+  loading: '加载中'
+  pot: '庄家奖池'
+  kares: '{amount} KARES'
+  pick_tier: '卡包'
+  not_sold: '未开售'
+  tier_not_sold: '此卡包尚未开售。'
+  open_count: '开 {count} 包'
+  balance: '你有 {amount} KARES。'
+  low_balance: '你有 {amount} KARES，不够买这个卡包。'
+  sign_in: '登录后即可开包。'
+  holds: '卡包内容'
+  sells_for: '可卖回 {amount} KARES'
+  grade_common: '普通'
+  grade_rare: '稀有'
+  grade_epic: '史诗'
+  grade_legendary: '传说'
+  grade_secret: '隐藏'
+  pulls: '最近开包'
+  pulls_empty: '还没有人开过卡包。'
+  my_cards: '我的卡牌'
+  my_cards_empty: '你还没有卡牌。'
+  sell_back: '卖回 · {amount} KARES'
+  confirm_sell: '确认 · {amount} KARES'
+  out_of_funds: '资金暂时不足，请稍后再试'
+  list: '上架到市场'
+  sold: '卡牌已卖回'
+  spell_caption: 'Yajin 法术 · 等级 {level}'
+  market_band_line: '开一包，保留卡牌或卖回。'
+  market_band_cta: '开卡包'
 kares_page:
   ledger_intro: '支撑AresRPG奖励、质押和宝箱的代币。仅发行一次，每次销毁都会减少供应量。'
   buy_aftermath: '在Aftermath购买'
@@ -2318,15 +2355,12 @@ leaderboard_page:
   unclaimed: 未领取
   reset_in: '{{time}}重置'
   xp: 战斗经验
-  kills: 击杀怪物
-  dungeons: 地下城
   jobs: 专业经验
   marketplace: 市场
-  kolizeum: 竞技场
-  zones: 发现区域
-  feeding: 宠物喂养
-  gathering: 采集
   category: 类别
+  period: '时间范围'
+  period_month: '本月'
+  period_all: '历史总榜'
   user: 用户
   score: 分数
   you: 你
@@ -2336,14 +2370,8 @@ leaderboard_page:
   retry: 重试
   suins_hint: '已验证的 SuiNS 默认名称将显示为昵称。没有已验证名称时显示钱包地址。'
   xp_description: 所有角色通过获胜获得的经验。转移角色不会转移已获得的积分。
-  kills_description: 胜利战斗中击败的敌方怪物，每场战斗对每个获胜地址只计一次。
-  dungeons_description: 成功通关的最终房间，每场战斗对每个完成地址只计一次。
   jobs_description: 所有角色通过采集和制作获得的经验。符文锻造不提供经验。
   marketplace_description: 市场买卖的SUI总额，包括角色交易。
-  kolizeum_description: 竞技场获胜发放的SUI，包括退回的下注。
-  zones_description: 首次发现共享区域。刷新区域不计入。
-  feeding_description: 成功喂养宠物的次数。食物数量不会增加分数。
-  gathering_description: 采集的资源数量，包括稀有采集加成。
   job_FARMER: 农夫
   job_HERBALIST: 采药师
   job_MINER: 矿工
@@ -3248,6 +3276,7 @@ agent_page:
   command_craft: '制作'
   command_equip: '更换装备'
   command_loot: '打开战利品'
+  command_card_sell: '卖回卡牌'
   command_consumable: '使用消耗品'
   command_points: '分配点数'
   command_create: '创建英雄'
@@ -3263,6 +3292,19 @@ agent_page:
   run_notice_requirement: '这位英雄缺少此活动所需的工具、等级或材料。给它所需的东西，或选择其他活动。'
   run_notice_plan: '你的机器人需要为此活动制定新计划。请停止后重新开始，或让你的AI客户端调整。'
   run_notice_place: '从它现在的位置无法步行到那里。请停止它并选择其他地点。'
+  run_wait_health: '正在恢复生命值，准备下一场战斗。'
+  run_wait_fight: '正在等待队友结束战斗。'
+  totals_since: '自此计划开始以来'
+  totals_experience: '经验'
+  totals_items: '获得的物品'
+  totals_fights: '获胜的战斗'
+  totals_fees: '网络手续费'
+  totals_lost: '失败'
+  totals_none: '暂无'
+  map_zoom_in: '放大'
+  map_zoom_out: '缩小'
+  map_fights: '此处战斗：{fights}'
+  totals_players: '玩家'
   run_ended_objective_reached: '已达到你设定的目标。'
   run_ended_fee_cap_reached: '已达到你设定的手续费上限。'
   run_ended_run_cap_reached: '已完成你要求的轮数。'
@@ -3360,7 +3402,7 @@ site:
   market: '市场'
   play: '开始游戏'
   agent: 'AI'
-  staking: '质押'
+  staking: '赚取'
   leaderboards: '排行榜'
   portfolio: '资产'
   footer_learn: '了解'

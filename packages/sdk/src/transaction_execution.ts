@@ -76,7 +76,12 @@ const fifo_lock = (): TransactionLock => {
   }
 }
 
-const bounded_request = async <T>(request: (signal: AbortSignal) => Promise<T>, milliseconds: number): Promise<T> => {
+/** How long one node answer may take, for a resolution before signing as for a submission. */
+export const RESPONSE_TIMEOUT_MS = 15_000
+export const bounded_request = async <T>(
+  request: (signal: AbortSignal) => Promise<T>,
+  milliseconds: number
+): Promise<T> => {
   const signal = AbortSignal.timeout(milliseconds)
   let stop = (): void => {}
   const aborted = new Promise<never>((_, reject) => {
@@ -127,7 +132,7 @@ export const create_transaction_execution = ({
   lock = browser_transaction_lock() ?? fifo_lock(),
   on_receipt,
   journal,
-  response_timeout_ms = 15_000,
+  response_timeout_ms = RESPONSE_TIMEOUT_MS,
   recovery_timeout_ms = 60_000,
 }: Readonly<{
   core: ExecutionCore

@@ -8,9 +8,11 @@ import type { CharacterRow, TournamentRow } from '@aresrpg/protocol'
 import { kolizeum_joinable } from '@aresrpg/protocol/kolizeum'
 import {
   tournament_next_action,
+  tournament_pools,
   type TournamentAction,
   type TournamentViewer,
 } from '@aresrpg/protocol/tournament-rules'
+import { sui_from_mist } from '@aresrpg/sdk'
 import { run_tournament_action } from '@aresrpg/sdk/tournament-play'
 
 import type { ActorSnapshot } from './actor_snapshot.ts'
@@ -23,6 +25,7 @@ import {
   type GameplayContext,
 } from './gameplay_context.ts'
 import { decimal, decode, identifier, object_schema } from './gameplay_schema.ts'
+import { template_items } from './loot_boxes.ts'
 
 type JoinPayload = Readonly<{ character_id: string; kolizeum: string; side: 0 | 1; pledge_mist: string }>
 const join_schema = object_schema({
@@ -148,4 +151,67 @@ export const arenas_view = (context: GameplayContext) => {
       })),
     })),
   }
+}
+
+type PlayingRun = Readonly<{ character_id: string; status: string; tournaments?: readonly string[] }>
+/** What the tournament pays, as a player would read it: the coin pools, then each item prize by name
+ * and place. An item this content does not name is still counted. */
+const prizes = (row: TournamentRow, context: GameplayContext) => {
+  const named = template_items(context, 'Bot tournament notices')
+  const rewards = row.rewards.map(
+    ({ place, template, amount }) => `${amount} ${named.get(template)?.name ?? 'item'} for place ${place}`
+  )
+  const { sui, kares } = tournament_pools(row)
+  const coins = [
+    `${sui_from_mist(BigInt(sui))} SUI`,
+    ...(BigInt(kares) > 0n ? [`${sui_from_mist(BigInt(kares))} KARES`] : []),
+  ]
+  return [...coins, ...rewards].join(', ')
+}
+const HOW =
+  'To play it without the player watching, the hero needs a behavior tree with a call leaf of kind tournament_step naming this tournament (with max_entry_fee_mist) and a combat leaf whose profile fights players. bot_arenas shows each step.'
+/** What an AI client should tell its player without being asked. A tournament the wallet may still
+ * enter is announced with its prizes; a registered hero that no running plan plays is named, because it
+ * would miss its matches. Each notice has a fixed code, the ids it is about, and one plain text. */
+export const tournament_notices = (context: GameplayContext, runs: readonly PlayingRun[]) => {
+  const { tournaments, characters } = context.snapshot
+  const played = (hero: string, tournament: string) =>
+    runs.some(
+      ({ character_id, status, tournaments: ids }) =>
+        character_id === hero && ['active', 'waiting'].includes(status) && ids?.includes(tournament)
+    )
+  return tournaments.flatMap((row) => {
+    const seated = new Set(row.teams.flatMap(({ seats }) => seats.map(({ character }) => character)))
+    const live = ['open', 'in_progress'].includes(row.status)
+    const waiting = characters.filter(({ id }) => live && seated.has(id) && !played(id, row.id))
+    const able = characters.filter((character) => {
+      const next = tournament_next_action(row, viewer_of(context, character))
+      return row.status === 'open' && next.kind === 'write' && pays_entry(next.action)
+    })
+    const names = (heroes: readonly CharacterRow[]) => heroes.map(({ name }) => name).join(', ')
+    const ids = (heroes: readonly CharacterRow[]) => heroes.map(({ id }) => id)
+    const cap = row.max_level === null ? '' : `, level ${row.max_level} at most`
+    return [
+      ...(able.length
+        ? [
+            {
+              code: 'tournament_open',
+              tournament: row.id,
+              character_ids: ids(able),
+              text: `A tournament is open and ${names(able)} can enter it. To win: ${prizes(row, context)}. It is ${row.format} a side${cap}; the entry fee is ${sui_from_mist(BigInt(row.entry_fee_mist))} SUI and registration closes at ${new Date(row.start_before_ms).toISOString()}. Tell the player what can be won and what it costs, recommend entering when the hero can compete, and offer to prepare the hero. ${HOW}`,
+            },
+          ]
+        : []),
+      ...(waiting.length
+        ? [
+            {
+              code: 'tournament_needs_plan',
+              tournament: row.id,
+              character_ids: ids(waiting),
+              text: `${names(waiting)} is registered in a tournament, but no running plan plays it: the hero will not open, join or fight its matches. A fight strategy is needed. ${HOW}`,
+            },
+          ]
+        : []),
+    ]
+  })
 }
