@@ -1,0 +1,9 @@
+{
+  "prices": {
+    "card_pack_linen": 25000,
+    "card_pack_brass": 100000,
+    "card_pack_gilded": 500000,
+    "card_pack_sovereign": 1000000
+  },
+  "sell_back_bps": [8000, 10000, 20000, 50000, 200000]
+}

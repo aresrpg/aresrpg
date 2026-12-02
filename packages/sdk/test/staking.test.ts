@@ -10,7 +10,15 @@ import { Transaction } from '@mysten/sui/transactions'
 
 import { SDK, create_cache } from '../src/client.ts'
 import { create_kares_transaction, kares_actions } from '../src/kares_actions.ts'
-import { create_pack_admin_transaction, decode_pack_house, read_pack_house } from '../src/packs.ts'
+import seed_items from '../../../seed/content/items.json'
+import seed_pack_prices from '../../../seed/content/card_packs.json'
+import {
+  authored_pack_prices,
+  create_pack_admin_transaction,
+  decode_pack_house,
+  pack_price_changes,
+  read_pack_house,
+} from '../src/packs.ts'
 import {
   CLOCK_BCS,
   COMBAT_POT_BCS,
@@ -493,12 +501,61 @@ test('the pack house decodes one object read and its treasury transactions name 
     function: 'withdraw',
     typeArguments: [pins.kares_coin_type],
   })
-  const card = await build({ kind: 'card_price', template: id(2), price: 80n })
-  expect(card.map(({ MoveCall }) => MoveCall?.function)).toEqual(['set_card_price'])
+  // Every changed price is saved by one transaction.
+  const prices = await build({
+    kind: 'prices',
+    packs: [{ template: id(1), price: 100n }],
+    cards: [
+      { template: id(2), price: 80n },
+      { template: id(3), price: 0n },
+    ],
+  })
+  expect(prices.map(({ MoveCall }) => MoveCall?.function)).toEqual([
+    'set_pack_price',
+    'set_card_price',
+    'set_card_price',
+  ])
   const deposit = await build({ kind: 'deposit', amount: 9n })
   expect(deposit.at(-1)?.MoveCall?.function).toBe('deposit')
   await expect(build({ kind: 'withdraw', amount: 0n })).rejects.toThrow('positive u64')
   await expect(
     create_pack_admin_transaction({ pins: kares_test_pins }, no_client, owner, { kind: 'deposit', amount: 1n })
   ).rejects.toThrow('pack house is not configured')
+})
+
+test('the authored price table becomes the house prices, and only the differences are set', () => {
+  const wanted = authored_pack_prices(
+    { content_root: id(200), seed_package_original: id(201) },
+    seed_items,
+    seed_pack_prices
+  )
+  expect([wanted.packs.length, wanted.cards.length]).toEqual([4, 20])
+  // Linen costs 25,000 KARES; its cards pay 0.8x, 1x, 2x, 5x and 20x, from the common card to the secret one.
+  expect(wanted.packs[0]!.price).toBe(25_000n * KARES_UNIT)
+  expect(wanted.cards.slice(0, 5).map(({ price }) => price / KARES_UNIT)).toEqual([
+    20_000n,
+    25_000n,
+    50_000n,
+    125_000n,
+    500_000n,
+  ])
+  expect(wanted.cards.at(-1)!.price).toBe(20_000_000n * KARES_UNIT)
+  expect(new Set([...wanted.packs, ...wanted.cards].map(({ template }) => template)).size).toBe(24)
+  const held = (rows: readonly Readonly<{ template: string; price: bigint }>[]) =>
+    new Map(rows.map(({ template, price }) => [template, price]))
+  const empty = pack_price_changes(wanted, { packs: new Map(), cards: new Map() })
+  expect([empty.packs.length, empty.cards.length]).toEqual([4, 20])
+  const settled = pack_price_changes(wanted, { packs: held(wanted.packs), cards: held(wanted.cards) })
+  expect([settled.packs.length, settled.cards.length]).toEqual([0, 0])
+  const moved = pack_price_changes(wanted, {
+    packs: held(wanted.packs),
+    cards: held([{ ...wanted.cards[0]!, price: 1n }, ...wanted.cards.slice(1)]),
+  })
+  expect(moved).toEqual({ packs: [], cards: [wanted.cards[0]!] })
+  expect(() =>
+    authored_pack_prices({ content_root: id(200), seed_package_original: id(201) }, seed_items, {
+      ...seed_pack_prices,
+      sell_back_bps: [8000],
+    })
+  ).toThrow('one card per sell-back share')
 })

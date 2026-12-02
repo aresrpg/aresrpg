@@ -32,13 +32,15 @@ const CAMPAIGN_LINE = 'font-ui text-[11px]/[1.45] text-soft'
 const HolderWalletConnect = ({ wallet, copy, t }: Readonly<{ wallet: WalletView; copy: AppCopy; t: CopyText }>) => {
   const locked = useSiteStore((state) => state.distribution.pending !== null && state.distribution.pending !== 'load')
   return (
-    <section className="grid w-full grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-2 @max-[1000px]/aui-window:grid-cols-[24px_minmax(0,1fr)] @max-[650px]/aui-window:grid-cols-[24px_minmax(0,1fr)_auto] [&_.aui-button]:min-h-9.5 [&_.aui-button]:whitespace-nowrap [&_[data-wallet-menu]]:justify-self-end @max-[1000px]/aui-window:[&_[data-wallet-menu]]:col-span-full @max-[1000px]/aui-window:[&_[data-wallet-menu]]:justify-self-stretch @max-[650px]/aui-window:[&_[data-wallet-menu]]:col-auto @max-[650px]/aui-window:[&_[data-wallet-menu]:has([data-wallet-accounts])]:col-span-full">
-      <WalletCards className="text-cyan" size={18} />
-      {/* The selector beside it is the one place the connected address shows. */}
-      <div className="min-w-0">
-        <div className="font-ui text-[12px] leading-[normal] font-semibold text-gold">{t('holder_title')}</div>
-        <div className="mt-1 truncate font-ui text-[10px]/[1.4] font-normal text-muted">{t('holder_connect_hint')}</div>
+    <section className="flex w-full min-w-0 flex-col gap-2.5 [&_.aui-button]:min-h-9.5 [&_.aui-button]:whitespace-nowrap [&_[data-wallet-menu]]:items-start">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <WalletCards className="flex-none text-cyan" size={18} />
+        <div className="min-w-0">
+          <div className="font-ui text-[12px] leading-[normal] font-semibold text-gold">{t('holder_title')}</div>
+          <div className="mt-1 font-ui text-[10px]/[1.4] font-normal text-muted">{t('holder_connect_hint')}</div>
+        </div>
       </div>
+      {/* The selector below is the one place the connected address shows. */}
       <WalletControl wallet={wallet} copy={copy.kares_page} subtitle={t('holder_connect_hint')} locked={locked} />
     </section>
   )
@@ -193,13 +195,11 @@ const AirdropPageView = ({
   return (
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 p-3">
       <header className="flex flex-none items-start justify-between gap-3">
-        <details className="min-w-0 flex-1 text-[11px] text-muted">
-          <summary className="flex cursor-pointer list-none items-center gap-[7px] text-gold">
-            <Info size={14} />
-            {t('subtitle')}
-          </summary>
-          <p className="mt-2 max-w-[105ch] leading-normal">{t('check_wallet')}</p>
-        </details>
+        {/* The section's own line above names the page; this states the rules. */}
+        <p className="flex min-w-0 flex-1 items-start gap-[7px] text-[11px] leading-normal text-muted">
+          <Info className="mt-0.5 flex-none text-gold" size={14} />
+          <span className="max-w-[105ch]">{t('check_wallet')}</span>
+        </p>
         <span className="flex items-center gap-[5px] text-[10px] text-cyan">
           <SuiLogo size={14} />
           {env.network}

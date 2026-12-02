@@ -1,105 +1,129 @@
 // SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available
 // © 2026 Sceat — All rights reserved. See LICENSE.
-// The admin's Card packs tab: the treasury creates the house once, then funds the pot and sets every price.
-import type { PackAdminIntent } from '@aresrpg/sdk/kares'
+// The admin's card packs tab: the house as it stands, and the pot's two moves. The treasury deposits and
+// withdraws here; the house and its prices are set by the operator, never from this page.
+import type { PackHouse } from '@aresrpg/sdk/kares'
 import { useState } from 'react'
 
+import { item_detail_icon } from '../content/item_detail_assets.ts'
 import { env } from '../env.ts'
-import { format_amount, parse_amount } from '../kares/model.ts'
+import { useNumbers } from '../i18n/useNumbers.ts'
+import { parse_amount } from '../kares/model.ts'
 import { useFinance } from '../kares/useFinance.ts'
-import { house_pinned } from '../packs/model.ts'
+import { house_pinned, PACK_GRADES, PACK_TIERS, price_of } from '../packs/model.ts'
 import { useAppStore } from '../store.ts'
 import { sui_session } from '../wallet/external_session.ts'
 
 import { PANEL, Stat, text } from './admin_parts.tsx'
 
 type Copy = Readonly<Record<string, string>>
-const KEY = 'h-10 shrink-0 border border-gold/40 bg-gold/8 px-4 text-[12px] text-gold disabled:opacity-30'
-const FIELD = 'aui-input h-10 min-w-0 flex-1'
-const ROW = 'flex flex-wrap items-center gap-2'
-const kares = (value: bigint): string => `${format_amount(value, 2)} KARES`
+type Price = (value: bigint) => string
+const KEY = 'h-10 shrink-0 border border-gold/40 bg-gold/8 px-4 text-[12px] font-semibold text-gold disabled:opacity-30'
+const HEAD = 'flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border px-4 py-3'
+const TITLE = 'text-[15px] font-semibold text-soft'
+const HINT = 'text-[12px] text-faint'
+const FIGURE = 'font-mono text-[13px] text-text tabular-nums'
 const share = (bps: number): string => `${(bps / 100).toString()}%`
 
-/** One labelled form row: its fields, then one action that is disabled until every field parses. */
-const Form = ({
-  label,
-  fields,
-  action,
-  disabled,
-  build,
-  run,
-}: Readonly<{
-  label: string
-  fields: readonly string[]
-  action: string
-  disabled: boolean
-  build: (values: readonly string[]) => PackAdminIntent | null
-  run: (intent: PackAdminIntent) => void
-}>) => {
-  const [values, set_values] = useState<readonly string[]>(fields.map(() => ''))
-  const intent = build(values)
-  return (
-    <div className={ROW}>
-      <span className="w-28 shrink-0 text-[12px] text-faint">{label}</span>
-      {fields.map((placeholder, index) => (
-        <input
-          key={placeholder}
-          aria-label={`${label} · ${placeholder}`}
-          className={FIELD}
-          placeholder={placeholder}
-          value={values[index]}
-          onChange={(event) => set_values(values.map((value, at) => (at === index ? event.target.value : value)))}
-        />
-      ))}
-      <button className={KEY} disabled={disabled || !intent} onClick={() => intent && run(intent)} type="button">
-        {action}
-      </button>
-    </div>
-  )
-}
-
-const Prices = ({
-  title,
-  rows,
-  empty,
-}: Readonly<{ title: string; rows: ReadonlyMap<string, bigint>; empty: string }>) => (
-  <div className="min-w-0">
-    <h3 className="mb-2 text-[12px] text-faint">{title}</h3>
-    {rows.size === 0 && <p className="text-[13px] text-muted">{empty}</p>}
-    {[...rows].map(([template, price]) => (
-      <p key={template} className="flex justify-between gap-4 border-t border-border py-1.5 text-[13px] tabular-nums">
-        <code className="truncate text-muted">{template}</code>
-        <strong className="shrink-0 font-medium">{kares(price)}</strong>
-      </p>
-    ))}
-  </div>
+const Note = ({ children }: Readonly<{ children: string }>) => (
+  <section className={`${PANEL} max-w-[640px] p-4`}>
+    <p className="text-[13px] text-muted">{children}</p>
+  </section>
 )
 
-const amount_of =
-  (kind: 'deposit' | 'withdraw') =>
-  ([value = '']: readonly string[]): PackAdminIntent | null => {
-    const amount = parse_amount(value)
-    return amount && amount > 0n ? { kind, amount } : null
-  }
-const price_of =
-  (kind: 'pack_price' | 'card_price') =>
-  ([template = '', value = '']: readonly string[]): PackAdminIntent | null => {
-    const price = parse_amount(value)
-    return /^0x[0-9a-fA-F]{1,64}$/.test(template) && price !== null ? { kind, template, price } : null
-  }
-/** The split of every pack sale, in basis points: 1% to the treasury, 1% burned, the rest to the pot. */
-const HOUSE_SHARES = { treasury_bps: 100, burn_bps: 100 } as const
+/** What a player pays for one pack of each tier. */
+const PackPrices = ({ copy, price, house }: Readonly<{ copy: Copy; price: Price; house: PackHouse }>) => (
+  <section className={PANEL}>
+    <header className={HEAD}>
+      <h2 className={TITLE}>{text(copy, 'packs_packs', 'Pack prices')}</h2>
+      <p className={HINT}>{text(copy, 'packs_packs_hint', 'What a player pays for one pack.')}</p>
+    </header>
+    {PACK_TIERS.map(({ item_type, label }) => {
+      const cost = price_of(house.packs, item_type)
+      return (
+        <div
+          key={item_type}
+          className="grid h-13 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-hair px-4 first-of-type:border-t-0"
+        >
+          <img alt="" className="h-8.5 w-5 object-cover" src={item_detail_icon(item_type) ?? undefined} />
+          <b className="font-bold text-soft">{label}</b>
+          <span className={FIGURE}>{cost === null ? text(copy, 'packs_unset', 'not set') : price(cost)}</span>
+        </div>
+      )
+    })}
+  </section>
+)
+
+/** What the house pays to buy each card back, with that price in packs. */
+const CardPrices = ({ copy, price, house }: Readonly<{ copy: Copy; price: Price; house: PackHouse }>) => (
+  <section className={`${PANEL} min-w-0 overflow-x-auto`}>
+    <header className={HEAD}>
+      <h2 className={TITLE}>{text(copy, 'packs_cards', 'Card prices')}</h2>
+      <p className={HINT}>
+        {text(
+          copy,
+          'packs_cards_hint',
+          'What the house pays to buy a card back. The small figure is the price in packs.'
+        )}
+      </p>
+    </header>
+    <table className="w-full border-collapse">
+      <thead>
+        <tr>
+          <th className="px-4 pt-2.5 pb-2 text-left font-mono text-[11px] tracking-[0.08em] text-faint uppercase">
+            {text(copy, 'packs_tier', 'Pack')}
+          </th>
+          {PACK_GRADES.map((grade) => (
+            <th
+              key={grade}
+              className="px-3 pt-2.5 pb-2 text-right font-mono text-[11px] tracking-[0.08em] text-faint uppercase"
+            >
+              {grade}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {PACK_TIERS.map((tier) => {
+          const cost = price_of(house.packs, tier.item_type)
+          return (
+            <tr key={tier.item_type} className="border-t border-hair">
+              <td className="px-4 py-2.5 font-bold whitespace-nowrap text-soft">{tier.label}</td>
+              {tier.cards.map((card) => {
+                const back = price_of(house.cards, card.item_type)
+                const multiple = back !== null && cost ? Number((back * 10n) / cost) / 10 : null
+                return (
+                  <td key={card.item_type} className={`px-3 py-2.5 text-right whitespace-nowrap ${FIGURE}`}>
+                    {back === null ? '—' : price(back)}
+                    {multiple !== null && <small className="ml-1.5 text-[10.5px] text-faint">{multiple}×</small>}
+                  </td>
+                )
+              })}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  </section>
+)
 
 export const PacksPanel = ({ copy }: Readonly<{ copy: Copy }>) => {
+  const numbers = useNumbers()
+  const price: Price = (value) => numbers.amount(value, 0)
   const session = sui_session(useAppStore((state) => state.external_wallet).session)
   const { state, dispatch } = useFinance(
     { network: env.network, rpc_url: env.sui_rpc_url },
     session,
-    text(copy, 'packs_done', 'Card packs updated')
+    text(copy, 'packs_done', 'House pot updated')
   )
-  const run = (intent: PackAdminIntent): void =>
-    dispatch({ type: 'request', request: { kind: 'execute', action: { kind: 'packs', intent } } })
-  const busy = !session || state.request !== null
+  const [typed, type] = useState('')
+  const amount = parse_amount(typed)
+  const blocked = !session || state.request !== null || !amount || amount <= 0n
+  const move = (kind: 'deposit' | 'withdraw'): void => {
+    if (!amount) return
+    dispatch({ type: 'request', request: { kind: 'execute', action: { kind: 'packs', intent: { kind, amount } } } })
+    type('')
+  }
   const house = state.snapshot?.pack_house
   if (!state.snapshot)
     return (
@@ -109,93 +133,57 @@ export const PacksPanel = ({ copy }: Readonly<{ copy: Copy }>) => {
         aria-label={text(copy, 'loading', 'Loading')}
       />
     )
-  // A pinned house that did not read is not an absent one: creating a second house would split the pot.
-  if (!house && house_pinned())
-    return (
-      <section className={`${PANEL} p-4`}>
-        <p className="text-[13px] text-muted">
-          {text(
-            copy,
-            'packs_unreadable',
-            'The pinned house could not be read. Check its pin and the network, then reload.'
-          )}
-        </p>
-      </section>
-    )
   if (!house)
     return (
-      <section className={`${PANEL} grid gap-3 p-4`}>
-        <p className="text-[13px] text-muted">
-          {text(
-            copy,
-            'packs_absent',
-            'No house yet. Create it once with the treasury wallet. Then add its id to pins.json as kares_pack_house and release, so the site can read it.'
-          )}
-        </p>
-        <button
-          className={`${KEY} w-fit`}
-          disabled={busy}
-          onClick={() => run({ kind: 'create', ...HOUSE_SHARES })}
-          type="button"
-        >
-          {text(copy, 'packs_create', 'Create the house · 1% treasury, 1% burned, 98% pot')}
-        </button>
-      </section>
+      <Note>
+        {house_pinned()
+          ? text(
+              copy,
+              'packs_unreadable',
+              'The pinned house could not be read. Check its pin and the network, then reload.'
+            )
+          : text(
+              copy,
+              'packs_absent',
+              'No house is pinned for this deployment. The operator creates it and records its pin.'
+            )}
+      </Note>
     )
   return (
-    <section className={`${PANEL} grid gap-4 p-4`}>
-      <div className="flex flex-wrap items-center gap-y-2">
-        <div className="mr-auto min-w-0">
-          <span className="text-[12px] text-faint">{text(copy, 'packs_pot', 'House pot')}</span>
-          <strong className="ml-3 text-[15px] font-medium text-gold tabular-nums">{kares(house.pot)}</strong>
+    <div className="grid max-w-[1100px] gap-4">
+      <section
+        className={`${PANEL} flex flex-wrap items-center gap-x-5 gap-y-2.5 bg-[radial-gradient(circle_at_8%_0%,color-mix(in_srgb,var(--aui-hue-gold)_10%,transparent),transparent_42%)] px-4 py-3.5`}
+      >
+        <div className="mr-auto flex min-w-0 items-baseline gap-3.5">
+          <span className={HINT}>{text(copy, 'packs_pot', 'House pot')}</span>
+          <b className="font-mono text-[30px]/none font-semibold tracking-[-0.02em] text-hue-gold tabular-nums">
+            {price(house.pot)}
+          </b>
+          <small className="font-mono text-[13px] text-faint">KARES</small>
         </div>
         <Stat label={text(copy, 'packs_treasury_share', 'Treasury share')} value={share(house.treasury_bps)} />
         <Stat label={text(copy, 'packs_burn_share', 'Burn share')} value={share(house.burn_bps)} />
+        <div className="flex items-center gap-2">
+          <input
+            aria-label={text(copy, 'packs_amount', 'Amount in KARES')}
+            className="aui-input h-10 w-[200px] text-right font-mono tabular-nums"
+            inputMode="decimal"
+            placeholder="KARES"
+            value={typed}
+            onChange={(event) => type(event.target.value)}
+          />
+          <button className={KEY} disabled={blocked} onClick={() => move('deposit')} type="button">
+            {text(copy, 'packs_deposit', 'Deposit')}
+          </button>
+          <button className={KEY} disabled={blocked} onClick={() => move('withdraw')} type="button">
+            {text(copy, 'packs_withdraw', 'Withdraw')}
+          </button>
+        </div>
+      </section>
+      <div className="grid grid-cols-[minmax(260px,1fr)_minmax(0,2.3fr)] items-start gap-4 max-[900px]:grid-cols-1">
+        <PackPrices copy={copy} price={price} house={house} />
+        <CardPrices copy={copy} price={price} house={house} />
       </div>
-      <Form
-        label={text(copy, 'packs_deposit', 'Deposit')}
-        fields={['KARES']}
-        action={text(copy, 'packs_deposit', 'Deposit')}
-        disabled={busy}
-        build={amount_of('deposit')}
-        run={run}
-      />
-      <Form
-        label={text(copy, 'packs_withdraw', 'Withdraw')}
-        fields={['KARES']}
-        action={text(copy, 'packs_withdraw', 'Withdraw')}
-        disabled={busy}
-        build={amount_of('withdraw')}
-        run={run}
-      />
-      <Form
-        label={text(copy, 'packs_pack_price', 'Pack price')}
-        fields={[text(copy, 'packs_tier_id', 'Tier template id'), 'KARES']}
-        action={text(copy, 'packs_set', 'Set')}
-        disabled={busy}
-        build={price_of('pack_price')}
-        run={run}
-      />
-      <Form
-        label={text(copy, 'packs_card_price', 'Card price')}
-        fields={[text(copy, 'packs_card_id', 'Card template id'), 'KARES']}
-        action={text(copy, 'packs_set', 'Set')}
-        disabled={busy}
-        build={price_of('card_price')}
-        run={run}
-      />
-      <div className="grid grid-cols-2 gap-6 max-[900px]:grid-cols-1">
-        <Prices
-          title={text(copy, 'packs_packs', 'Pack prices')}
-          rows={house.packs}
-          empty={text(copy, 'packs_none', 'None set.')}
-        />
-        <Prices
-          title={text(copy, 'packs_cards', 'Card prices')}
-          rows={house.cards}
-          empty={text(copy, 'packs_none', 'None set.')}
-        />
-      </div>
-    </section>
+    </div>
   )
 }

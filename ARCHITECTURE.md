@@ -534,7 +534,8 @@ The indexer retains the newest openings of each loot box template beside the sal
 
 The Earn page's card packs section (`src/packs`) reads the house from the finance snapshot, buys through the box
 reveal with the pack stage as its act, sells a card back through the finance runtime and lists one through the
-market's sale dialog. Hosted actors use `bot_buy_card_packs` and `bot_sell_card` over the same SDK actions.
+market's sale dialog. The admin tab shows the house read-only and holds the pot's deposit and withdraw; prices are
+set by the operator. Hosted actors use `bot_buy_card_packs` and `bot_sell_card` over the same SDK actions.
 
 ### Wallet card and portfolio
 

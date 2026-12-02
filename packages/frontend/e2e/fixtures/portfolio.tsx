@@ -9,7 +9,7 @@
 // each transfer step take two seconds and succeed, else the bot's transfer hands answer with nothing pending.
 // The card pack house holds `?pot=<KARES>` (10M by default); `?packs=closed` leaves it uncreated. A pack purchase
 // rolls its tier's cards in turn, and a sold card leaves the bag.
-import type { CharacterRow, ItemRow, ListingRow } from '@aresrpg/protocol'
+import { DEFAULT_ADMIN_ADDRESS, type CharacterRow, type ItemRow, type ListingRow } from '@aresrpg/protocol'
 import { createRoot } from 'react-dom/client'
 
 import { rolled_item_types } from '../../src/content/item_templates.ts'
@@ -27,7 +27,8 @@ const copy = await load_app_copy('en')
 dispatch_app({ type: 'locale/loaded', locale: 'en', copy })
 
 const search = new URLSearchParams(location.search)
-const OWNER = `0x${'a1'.repeat(32)}`
+// `?admin` signs the account in as the admin address, so the admin page opens.
+const OWNER = search.has('admin') ? DEFAULT_ADMIN_ADDRESS : `0x${'a1'.repeat(32)}`
 const BOT = `0x${'b2'.repeat(32)}`
 const KIOSK = '0xkiosk_owner'
 
@@ -372,6 +373,24 @@ if (search.has('holder'))
       wallet_name: 'Slush',
       identity: 'wallet',
       is_transaction_idle: () => true,
+      // The treasury's view of the house, and its two pot moves.
+      kares: {
+        snapshot: async () => ({
+          kares_balance: 4_200_000n * KARES,
+          sui_balance: 0n,
+          pool: { active: false },
+          community: null,
+          pack_house,
+        }),
+      },
+      read_marketplace_royalties: async () => [],
+      packs: {
+        admin: async (intent: Readonly<{ kind: string; amount?: bigint }>) => {
+          await wait()
+          pack_house.pot += (intent.kind === 'deposit' ? 1n : -1n) * (intent.amount ?? 0n)
+          return { digest: `0x${intent.kind}_${pack_house.pot}` }
+        },
+      },
     } as never,
   })
 // `?no_bot`: an account whose bot the page cannot know, as on a build without the bot service.

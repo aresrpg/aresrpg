@@ -20,7 +20,7 @@ const sale_name = (
   catalog_name: string | undefined
 ): string => catalog_name ?? row.name ?? (row.item_type ? titleize(row.item_type) : short_address(row.object))
 
-const relative_time = (at_ms: number, locale: string): string => {
+export const relative_time = (at_ms: number, locale: string): string => {
   const diff = at_ms - Date.now()
   const abs = Math.abs(diff)
   const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' })

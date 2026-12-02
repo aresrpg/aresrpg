@@ -29,11 +29,20 @@ export const PACK_COUNTS = [1, 3, 5, 10, 50] as const
 export type PackCard = Readonly<{
   item_type: string
   name: string
+  /** The mob on the card: the card's name without its tier and the word Card. */
+  title: string
   grade: PackGrade
   percent: number
   stats: readonly (readonly [StatName, number])[]
 }>
-export type PackTier = Readonly<{ item_type: string; name: string; rank: PackRank; cards: readonly PackCard[] }>
+export type PackTier = Readonly<{
+  item_type: string
+  name: string
+  /** The tier's own word: the pack's name without Card Pack. */
+  label: string
+  rank: PackRank
+  cards: readonly PackCard[]
+}>
 
 const stats_of = (item_type: string): PackCard['stats'] =>
   (Object.entries(items_by_type[item_type]?.stats?.max ?? {}) as [StatName, number][]).filter(
@@ -43,14 +52,20 @@ const stats_of = (item_type: string): PackCard['stats'] =>
 const tier_of = ({ item_type, name }: Readonly<{ item_type: string; name: string }>, index: number): PackTier => {
   const rewards = box_rewards(item_type).toSorted((left, right) => right.weight - left.weight)
   const total = rewards.reduce((sum, { weight }) => sum + weight, 0)
+  const label = name.replace(/ Card Pack$/, '')
+  const card_name = (type: string): string => items_by_type[type]?.name ?? type
   return Object.freeze({
     item_type,
     name,
+    label,
     rank: PACK_RANKS[Math.min(index, PACK_RANKS.length - 1)]!,
     cards: rewards.slice(0, PACK_GRADES.length).map((reward, rank) =>
       Object.freeze({
         item_type: reward.item_type,
-        name: items_by_type[reward.item_type]?.name ?? reward.item_type,
+        name: card_name(reward.item_type),
+        title: card_name(reward.item_type)
+          .replace(`${label} `, '')
+          .replace(/ Card$/, ''),
         grade: PACK_GRADES[rank]!,
         percent: (reward.weight * 100) / total,
         stats: stats_of(reward.item_type),
@@ -96,3 +111,7 @@ export const packs_open = (): boolean => PACK_TIERS.length > 0 && house_pinned()
 /** A card's stats as one line, in the reader's language. */
 export const card_stats = (copy: AppCopy, stats: PackCard['stats']): string =>
   stats.map(([stat, value]) => `${stat_name(copy, stat)} +${String(value)}`).join(' · ')
+
+/** The tier a card belongs to: its sell-back price is that tier's. */
+export const tier_of_card = (item_type: string): PackTier | undefined =>
+  PACK_TIERS.find(({ cards }) => cards.some((card) => card.item_type === item_type))

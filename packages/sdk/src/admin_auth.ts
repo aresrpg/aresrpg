@@ -17,6 +17,7 @@ import { delegate } from './delegated_admin.ts'
 import { create_seed_admin } from './seed_admin.ts'
 import type { SeedContent } from './seed.ts'
 import { create_kares_community_claim_transaction, kares_pins } from './kares_ptb.ts'
+import { create_pack_admin_transaction, type PackPrice } from './packs.ts'
 import {
   assert_launch_simulation,
   create_currency_launch_transaction,
@@ -56,6 +57,10 @@ export type AdminAuthSession = AuthSession &
     launch_currency: (terms: CurrencyLaunch) => Promise<Receipt>
     freeze_project: (content: SeedContent) => Promise<Readonly<{ digest: string }>>
     claim_community_kares: () => Promise<Receipt>
+    /** Sets every given card pack price on the house in one transaction. The treasury signs it. */
+    set_pack_prices: (
+      prices: Readonly<{ packs: readonly PackPrice[]; cards: readonly PackPrice[] }>
+    ) => Promise<Receipt>
     create_giftcard_links: (
       cards: readonly Readonly<{ id: string; key: string }>[]
     ) => Promise<Readonly<{ digest: string; urls: readonly string[] }>>
@@ -238,6 +243,14 @@ export const as_admin_session = (session: AuthSession): AdminAuthSession => {
     claim_community_kares: () =>
       context.sdk.execute(
         create_kares_community_claim_transaction(kares_pins(context.sdk.pins), context.account.address),
+        { budget: 'estimate', include: { objectTypes: true } }
+      ),
+    set_pack_prices: async (prices) =>
+      context.sdk.execute(
+        await create_pack_admin_transaction(context.sdk, context.resolution_client, context.account.address, {
+          kind: 'prices',
+          ...prices,
+        }),
         { budget: 'estimate', include: { objectTypes: true } }
       ),
     bootstrap_deployment: async (deployment) => {

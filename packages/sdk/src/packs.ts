@@ -9,6 +9,7 @@ import { normalizeStructTag, normalizeSuiAddress, normalizeSuiObjectId, parseStr
 import type { Pins, SDK } from './client.ts'
 import { receipt_digest, spending_receipt, type Receipt } from './cache.ts'
 import { move_abort } from './transaction_error.ts'
+import { KARES_UNIT } from './kares_economics.ts'
 import { kares_payment, kares_pins, kares_shared, positive_kares_amount, rewards_shared_pin } from './kares_ptb.ts'
 import { create_kiosk_runner, type KioskCapLoader, type KioskCustody } from './kiosk_runner.ts'
 import { box_rolls, LOOT_BOX_BATCH_LIMIT, type BoxRoll } from './loot_boxes.ts'
@@ -35,11 +36,14 @@ export type PackHouse = Readonly<{
   cards: ReadonlyMap<string, bigint>
 }>
 
+export type PackPrice = Readonly<{ template: string; price: bigint }>
+
 export type PackAdminIntent =
   | Readonly<{ kind: 'create'; treasury_bps: number; burn_bps: number }>
   | Readonly<{ kind: 'deposit'; amount: bigint }>
   | Readonly<{ kind: 'withdraw'; amount: bigint }>
-  | Readonly<{ kind: 'pack_price' | 'card_price'; template: string; price: bigint }>
+  /** Every changed price in one transaction: pack tiers and cards, each by template id. Zero stops a sale. */
+  | Readonly<{ kind: 'prices'; packs: readonly PackPrice[]; cards: readonly PackPrice[] }>
 
 const u64 = (value: unknown, name: string): bigint => {
   const raw = typeof value === 'object' && value !== null ? (value as Json).value : value
@@ -94,6 +98,55 @@ export const read_pack_house = async (
   return decode_pack_house(object.json)
 }
 
+/** The authored price table (`seed/content/card_packs.json`): each pack's price in whole KARES, and what the
+ *  house pays for a card as basis points of its pack's price, from the likeliest card to the rarest. */
+export type AuthoredPackPrices = Readonly<{
+  prices: Readonly<Record<string, number>>
+  sell_back_bps: readonly number[]
+}>
+type PackItem = Readonly<{
+  item_type: string
+  consumable?: Readonly<{ type: string; rewards?: readonly Readonly<{ item_type: string; weight: number }>[] }>
+}>
+
+/** A wanted price with the item it prices, so a review can name it. */
+export type AuthoredPrice = PackPrice & Readonly<{ item_type: string }>
+type AuthoredPrices = Readonly<{ packs: readonly AuthoredPrice[]; cards: readonly AuthoredPrice[] }>
+
+/** Every price the authored table asks of the house, in base units and by template id. */
+export const authored_pack_prices = (
+  ids: Readonly<{ content_root: string; seed_package_original: string }>,
+  items: readonly PackItem[],
+  authored: AuthoredPackPrices
+): AuthoredPrices => {
+  const template = (item_type: string): string =>
+    normalizeSuiObjectId(item_template_id(ids.content_root, ids.seed_package_original, item_type))
+  const tiers = Object.entries(authored.prices).map(([item_type, kares]) => {
+    const rewards = items.find((item) => item.item_type === item_type)?.consumable?.rewards
+    if (!rewards || rewards.length !== authored.sell_back_bps.length)
+      throw new Error(`The pack ${item_type} does not roll one card per sell-back share`)
+    const price = BigInt(kares) * KARES_UNIT
+    return {
+      pack: { item_type, template: template(item_type), price },
+      cards: rewards
+        .toSorted((left, right) => right.weight - left.weight)
+        .map((reward, rank) => ({
+          item_type: reward.item_type,
+          template: template(reward.item_type),
+          price: (price * BigInt(authored.sell_back_bps[rank]!)) / 10_000n,
+        })),
+    }
+  })
+  return Object.freeze({ packs: tiers.map(({ pack }) => pack), cards: tiers.flatMap(({ cards }) => cards) })
+}
+
+/** The wanted prices the house does not hold yet. */
+export const pack_price_changes = (wanted: AuthoredPrices, house: Pick<PackHouse, 'packs' | 'cards'>): AuthoredPrices =>
+  Object.freeze({
+    packs: wanted.packs.filter(({ template, price }) => house.packs.get(template) !== price),
+    cards: wanted.cards.filter(({ template, price }) => house.cards.get(template) !== price),
+  })
+
 /** Treasury transactions. `create` names the game's burn proof by the package that first defined it. */
 export const create_pack_admin_transaction = async (
   sdk: Pick<GameSdk, 'pins'>,
@@ -127,12 +180,12 @@ export const create_pack_admin_transaction = async (
   if (intent.kind === 'deposit') call('deposit', [house, kares_payment(sdk, tx, intent.amount)])
   else if (intent.kind === 'withdraw')
     tx.transferObjects([call('withdraw', [house, tx.pure.u64(positive_kares_amount(intent.amount))])], recipient)
-  else
-    call(intent.kind === 'pack_price' ? 'set_pack_price' : 'set_card_price', [
-      house,
-      tx.pure.id(intent.template),
-      tx.pure.u64(intent.price),
-    ])
+  else {
+    const set = (name: string) => (row: PackPrice) =>
+      call(name, [house, tx.pure.id(row.template), tx.pure.u64(row.price)])
+    intent.packs.forEach(set('set_pack_price'))
+    intent.cards.forEach(set('set_card_price'))
+  }
   return tx
 }
 

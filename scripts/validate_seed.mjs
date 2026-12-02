@@ -214,6 +214,7 @@ const structure_packs_file = load('structure_packs.json')
 const worlds = load('worlds.json')
 const dungeons = load('dungeons.json')
 const mastery = load('mastery.json')
+const card_packs = load('card_packs.json')
 const structure_types_file = JSON.parse(readFileSync(join(seed_dir, 'structures', 'types.json'), 'utf8'))
 const structure_packs = structure_packs_file?.packs ?? {}
 const structure_types = structure_types_file?.types ?? {}
@@ -1097,6 +1098,24 @@ const other_sources = [
 if (other_sources.length)
   red('P-SOURCE', `card pack items have a source outside the house: ${[...new Set(other_sources)].join(', ')}`)
 if (new Set(pack_cards).size !== pack_cards.length) red('P-SHARED', 'one card is rolled by two packs or twice by one')
+// The operator sets the house from this table: each pack's price in whole KARES, and what the house pays
+// for each card as a share of that price, from the likeliest card to the rarest.
+const whole = (value) => Number.isSafeInteger(value) && value > 0
+const priced = Object.keys(card_packs?.prices ?? {})
+if (
+  priced.toSorted().join() !==
+  pack_rows
+    .map((row) => row.item_type)
+    .toSorted()
+    .join()
+)
+  red('P-PRICES', 'card_packs.json must price exactly the card_pack_* items')
+if (!Object.values(card_packs?.prices ?? {}).every(whole)) red('P-PRICES', 'a pack price must be a whole KARES amount')
+const ladder = card_packs?.sell_back_bps
+if (!Array.isArray(ladder) || !ladder.every(whole))
+  red('P-LADDER', 'card_packs.json sell_back_bps must list positive basis points')
+else if (pack_rows.some((row) => (row.consumable?.rewards ?? []).length !== ladder.length))
+  red('P-LADDER', 'every pack must roll as many cards as sell_back_bps has shares')
 
 // ── icons (M6) ───────────────────────────────────────────────────────────────────────────
 // Canonical small icons are required for lists; optional `_hd` renders never substitute for a missing thumbnail.

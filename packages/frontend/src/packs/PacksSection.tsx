@@ -5,43 +5,50 @@
 import type { ItemRow } from '@aresrpg/protocol'
 import type { AuthSession } from '@aresrpg/sdk/auth'
 import { PACK_POT_SHORT, type PackHouse } from '@aresrpg/sdk/kares'
-import { Button } from '@aresrpg/ui'
+import { Button, ItemStatLine } from '@aresrpg/ui'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 
+import still from '../assets/packs/still.webp'
 import { ItemDetailContext } from '../components/ItemDetailContext.ts'
-import { LootOdds } from '../components/LootOdds.tsx'
 import { item_detail_icon } from '../content/item_detail_assets.ts'
 import { rolled_item_types } from '../content/item_templates.ts'
 import { env } from '../env.ts'
-import { copy_text, type AppCopy, type CopyText } from '../i18n/copy.ts'
+import { copy_text, stat_name, type AppCopy, type CopyText } from '../i18n/copy.ts'
 import { useNumbers } from '../i18n/useNumbers.ts'
 import { useFinance } from '../kares/useFinance.ts'
-import { short_address } from '../marketplace/marketplace_model.tsx'
+import { relative_time } from '../marketplace/HistoryPanel.tsx'
 import { SaleDialog } from '../marketplace/SaleDialog.tsx'
 import { useMarketSell } from '../marketplace/useMarketSell.ts'
+import { SITE_ADDRESSES } from '../site/routes.ts'
 import { SignIn } from '../site/SignIn.tsx'
+import { SiteLink } from '../site/SiteShell.tsx'
 import { dispatch_app, read_app_state, useSiteStore } from '../store.ts'
 
 import {
-  card_stats,
   PACK_COUNTS,
   PACK_TIERS,
   pack_card,
   price_of,
   PULLS_SHOWN,
   template_of,
+  tier_of_card,
   type PackCard,
   type PackTier,
 } from './model.ts'
+import './packs.css'
 
 // The reveal and its stage are game-side code and art: they load when a purchase starts, not with the page.
 const PackOpening = lazy(() => import('./PackOpening.tsx'))
 
 type Finance = ReturnType<typeof useFinance>
 type Price = (value: bigint) => string
+type Parts = Readonly<{ text: CopyText; price: Price }>
 
-const card_line = (copy: AppCopy, text: CopyText, { grade, stats }: PackCard): string =>
-  [text(`grade_${grade}`), card_stats(copy, stats)].filter(Boolean).join(' · ')
+const Grade = ({ text, card }: Readonly<{ text: CopyText; card: PackCard }>) => (
+  <b className="pk-grade" data-grade={card.grade}>
+    {text(`grade_${card.grade}`)}
+  </b>
+)
 
 /** The last snapshot's house: a transaction clears the snapshot while it is read again, the section stays. */
 const useHouse = ({ state }: Readonly<Finance>): Readonly<{ loaded: boolean; house: PackHouse | null }> => {
@@ -53,32 +60,31 @@ const useHouse = ({ state }: Readonly<Finance>): Readonly<{ loaded: boolean; hou
   return { loaded: snapshot !== null, house: snapshot?.pack_house ?? null }
 }
 
-const TierPicker = ({
+const Tiers = ({
   text,
   price,
   house,
   tier,
   pick,
-}: Readonly<{ text: CopyText; price: Price; house: PackHouse; tier: PackTier; pick: (item_type: string) => void }>) => (
-  <div
-    className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5"
-    role="group"
-    aria-label={text('pick_tier')}
-  >
-    {PACK_TIERS.map(({ item_type, name }) => {
+}: Parts & Readonly<{ house: PackHouse; tier: PackTier; pick: (item_type: string) => void }>) => (
+  <div className="pk-tiers" role="group" aria-label={text('pick_tier')}>
+    {PACK_TIERS.map(({ item_type, label }) => {
       const cost = price_of(house.packs, item_type)
       return (
         <button
           key={item_type}
           aria-pressed={item_type === tier.item_type}
-          className="aui-panel flex cursor-pointer flex-col items-center gap-1.5 p-3 text-center transition-[border-color,background-color] duration-160 ease-ui hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-light aria-pressed:border-hue-gold aria-pressed:[&_b]:text-gold"
+          className="pk-tier"
           onClick={() => pick(item_type)}
           type="button"
         >
-          <img alt="" className="size-24 object-contain" src={item_detail_icon(item_type) ?? undefined} />
-          <b className="font-ui text-sm font-semibold text-text">{name}</b>
-          <span className="font-mono text-xs text-muted tabular-nums">
-            {cost === null ? text('not_sold') : text('kares', { amount: price(cost) })}
+          <img alt="" src={item_detail_icon(item_type) ?? undefined} />
+          <span>
+            <b>{label}</b>
+            <span>
+              {cost === null ? text('not_sold') : price(cost)}
+              {cost !== null && <em> KARES</em>}
+            </span>
           </span>
         </button>
       )
@@ -86,7 +92,8 @@ const TierPicker = ({
   </div>
 )
 
-const BuyRow = ({
+/** How many packs, what they cost together, and the one button that buys and opens them. */
+const Buy = ({
   copy,
   text,
   price,
@@ -94,80 +101,150 @@ const BuyRow = ({
   balance,
   signed_in,
   buy,
-}: Readonly<{
-  copy: AppCopy
-  text: CopyText
-  price: Price
-  cost: bigint | null
-  balance: bigint | null
-  signed_in: boolean
-  buy: (count: number) => void
-}>) => {
+}: Parts &
+  Readonly<{
+    copy: AppCopy
+    cost: bigint | null
+    balance: bigint | null
+    signed_in: boolean
+    buy: (count: number) => void
+  }>) => {
+  const [count, set_count] = useState<number>(PACK_COUNTS[0])
   if (!signed_in)
     return (
-      <div className="flex flex-wrap items-center gap-x-4">
-        <p className="text-[13px] text-muted">{text('sign_in')}</p>
+      <div className="pk-panel pk-buy">
+        <span className="pk-lab">{text('sign_in')}</span>
         <SignIn copy={copy} stage />
       </div>
     )
-  if (cost === null) return <p className="text-[13px] text-muted">{text('tier_not_sold')}</p>
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-      <div className="flex flex-wrap gap-2">
-        {PACK_COUNTS.map((count) => {
-          const total = cost * BigInt(count)
-          return (
-            <Button
-              key={count}
-              className="min-h-12 min-w-24 flex-col gap-0.5 px-4"
-              tone={count === 1 ? 'primary' : undefined}
-              disabled={balance === null || balance < total}
-              onClick={() => buy(count)}
-              type="button"
-            >
-              <b className="text-sm">{text('open_count', { count })}</b>
-              <span className="font-mono text-[11px] tabular-nums opacity-80">
-                {text('kares', { amount: price(total) })}
-              </span>
-            </Button>
-          )
-        })}
+  if (cost === null)
+    return (
+      <div className="pk-panel pk-buy">
+        <span className="pk-lab">{text('tier_not_sold')}</span>
       </div>
-      {balance !== null && (
-        <p className="text-xs text-muted">
-          {text(balance < cost ? 'low_balance' : 'balance', { amount: price(balance) })}
-        </p>
-      )}
+    )
+  const total = cost * BigInt(count)
+  const short = balance !== null && balance < total
+  return (
+    <div className="pk-panel pk-buy">
+      <span className="pk-lab">{text('packs_label')}</span>
+      <div className="pk-segs" role="group" aria-label={text('packs_label')}>
+        {PACK_COUNTS.map((option) => (
+          <button key={option} aria-pressed={option === count} onClick={() => set_count(option)} type="button">
+            {option}
+          </button>
+        ))}
+      </div>
+      <div className="pk-total">
+        <span>{text('total')}</span>
+        <b>{text('kares', { amount: price(total) })}</b>
+      </div>
+      <Button
+        className="min-h-11 px-5.5 text-[15px]"
+        tone="primary"
+        disabled={balance === null || short}
+        onClick={() => buy(count)}
+        type="button"
+      >
+        {text('open_count', { count })}
+      </Button>
+      {short && <p className="pk-note">{text('low_balance', { amount: price(balance) })}</p>}
     </div>
   )
 }
 
-const Ladder = ({
-  copy,
-  text,
-  price,
-  house,
-  tier,
-}: Readonly<{ copy: AppCopy; text: CopyText; price: Price; house: PackHouse; tier: PackTier }>) => (
-  <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
-    <h3 className="text-xs font-semibold tracking-[0.16em] text-muted uppercase">{text('holds')}</h3>
-    <LootOdds
-      random
-      rewards={tier.cards.map((card) => {
-        const back = price_of(house.cards, card.item_type)
-        const sells = back === null ? '' : `\n${text('sells_for', { amount: price(back) })}`
-        return { ...card, amount: 1, note: `${card_line(copy, text, card)}${sells}` }
-      })}
-      wrap={(reward, tile_class, tile) => (
-        <div className={tile_class} data-pack-card={reward.item_type}>
-          {tile}
+/** The selected tier's prize ladder: each grade's odds and what the house pays for its card, rarest first. */
+const Ladder = ({ text, price, house, tier }: Parts & Readonly<{ house: PackHouse; tier: PackTier }>) => {
+  const cost = price_of(house.packs, tier.item_type)
+  const rows = tier.cards.toReversed().map((card) => ({ card, back: price_of(house.cards, card.item_type) }))
+  const top = rows[0]?.back ?? null
+  return (
+    <section className="pk-panel">
+      <div className="pk-panel-h">
+        <h3>{tier.name}</h3>
+        {cost !== null && <span>{text('kares', { amount: price(cost) })}</span>}
+      </div>
+      {top !== null && (
+        <div className="pk-top">
+          <span>{text('top_card')}</span>
+          <b>
+            {price(top)}
+            <small>KARES</small>
+          </b>
         </div>
       )}
-    />
-  </section>
-)
+      <table className="pk-ladder">
+        <thead>
+          <tr>
+            <th>{text('col_grade')}</th>
+            <th>{text('col_odds')}</th>
+            <th>{text('col_back')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ card, back }) => (
+            <tr key={card.item_type} data-pack-card={card.item_type}>
+              <td>
+                <Grade text={text} card={card} />
+              </td>
+              <td>{card.percent}%</td>
+              <td>{back === null ? '—' : price(back)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
 
-/** One owned card: sell it back to the house in two presses, or list it on the market. */
+/** The latest pulls of every tier, pushed by the server. It asks again whenever no other market view holds
+ *  the socket's one observation (the sale dialog takes it while it is open). */
+const RecentPulls = ({ text }: Readonly<{ text: CopyText }>) => {
+  const observation = useSiteStore(({ marketplace }) => marketplace.observation)
+  const openings = useSiteStore(({ marketplace }) => marketplace.openings)
+  const locale = useSiteStore((state) => state.locale)
+  useEffect(() => {
+    const boxes = PACK_TIERS.flatMap(({ item_type }) => template_of(item_type) ?? [])
+    if (observation === null && boxes.length > 0)
+      dispatch_app({ type: 'market/observed', query: { kind: 'openings', boxes } })
+  }, [observation])
+  useEffect(
+    () => () => {
+      if (read_app_state().marketplace.observation?.kind === 'openings')
+        dispatch_app({ type: 'market/observed', query: null })
+    },
+    []
+  )
+  const pulls = (openings ?? []).flatMap((row) => {
+    const card = pack_card(rolled_item_types().get(row.rolled_template) ?? '')
+    const tier = card && tier_of_card(card.item_type)
+    return card && tier ? [{ row, card, tier }] : []
+  })
+  return (
+    <section className="pk-panel" aria-busy={openings === null}>
+      <div className="pk-panel-h">
+        <h3>{text('pulls')}</h3>
+        <span>{text('every_tier')}</span>
+      </div>
+      {openings !== null && pulls.length === 0 ? (
+        <p className="pk-empty">{text('pulls_empty')}</p>
+      ) : (
+        <ul className="pk-pulls">
+          {pulls.slice(0, PULLS_SHOWN).map(({ row, card, tier }) => (
+            <li key={row.id}>
+              <Grade text={text} card={card} />
+              <span>{card.title}</span>
+              <span>{tier.label}</span>
+              <span>{relative_time(row.ts_ms, locale)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** One owned card: list it on the market, or sell it back to the house in two presses. */
 const OwnedCard = ({
   copy,
   text,
@@ -179,33 +256,45 @@ const OwnedCard = ({
   busy,
   sell,
   list,
-}: Readonly<{
-  copy: AppCopy
-  text: CopyText
-  price: Price
-  row: ItemRow
-  card: PackCard
-  back: bigint | null
-  /** The house refused this card's last sell-back for a short pot. Pressing again asks again. */
-  refused: boolean
-  busy: boolean
-  sell: () => void
-  list: () => void
-}>) => {
+}: Parts &
+  Readonly<{
+    copy: AppCopy
+    row: ItemRow
+    card: PackCard
+    back: bigint | null
+    /** The house refused this card's last sell-back for a short pot. Pressing again asks again. */
+    refused: boolean
+    busy: boolean
+    sell: () => void
+    list: () => void
+  }>) => {
   const [armed, arm] = useState(false)
   const label = (amount: bigint): string =>
     refused && !armed ? text('out_of_funds') : text(armed ? 'confirm_sell' : 'sell_back', { amount: price(amount) })
   return (
-    <li className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-ui border border-line bg-surface-low px-3 py-2.5 min-[620px]:grid-cols-[56px_minmax(0,1fr)_auto]">
-      <img alt="" className="size-14 object-contain" src={item_detail_icon(row.item_type) ?? undefined} />
-      <span className="grid min-w-0 gap-0.5">
-        <b className="text-sm leading-tight font-bold wrap-anywhere">{row.name}</b>
-        <span className="font-mono text-xs text-muted">{card_line(copy, text, card)}</span>
-      </span>
-      <span className="col-span-full flex flex-wrap gap-2 min-[620px]:col-span-1 min-[620px]:justify-end">
+    <article className="pk-mc">
+      <img alt={row.name} src={item_detail_icon(row.item_type) ?? undefined} />
+      <div className="pk-mc-meta">
+        <Grade text={text} card={card} />
+        <span>{tier_of_card(card.item_type)?.name}</span>
+      </div>
+      {card.stats.length > 0 && (
+        <div className="pk-mc-stats">
+          {card.stats.map(([stat, value]) => (
+            <ItemStatLine
+              key={stat}
+              range_to=""
+              stat={{ key: stat, minimum: value, maximum: value, label: stat_name(copy, stat) }}
+            />
+          ))}
+        </div>
+      )}
+      <div className="pk-mc-acts">
+        <Button disabled={busy} onClick={list} type="button">
+          {text('list')}
+        </Button>
         {back !== null && (
           <Button
-            className="min-h-10 px-4 text-xs"
             tone={armed ? 'primary' : undefined}
             disabled={busy}
             onBlur={() => arm(false)}
@@ -218,11 +307,8 @@ const OwnedCard = ({
             {label(back)}
           </Button>
         )}
-        <Button className="min-h-10 px-4 text-xs" disabled={busy} onClick={list} type="button">
-          {text('list')}
-        </Button>
-      </span>
-    </li>
+      </div>
+    </article>
   )
 }
 
@@ -232,7 +318,7 @@ const MyCards = ({
   price,
   house,
   finance,
-}: Readonly<{ copy: AppCopy; text: CopyText; price: Price; house: PackHouse; finance: Finance }>) => {
+}: Parts & Readonly<{ copy: AppCopy; house: PackHouse; finance: Finance }>) => {
   const sale = useMarketSell()
   // The cards the account can still dispose of: one that is listed or in a trade is not shown here.
   const owned = sale.items.flatMap((selection) => {
@@ -250,12 +336,16 @@ const MyCards = ({
     })
   }
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
-      <h3 className="text-xs font-semibold tracking-[0.16em] text-muted uppercase">{text('my_cards')}</h3>
+    <section className="pk-mine">
+      <div className="pk-mine-h">
+        <h2>{text('my_cards')}</h2>
+        <span>{owned.length}</span>
+        <SiteLink href={SITE_ADDRESSES.portfolio}>{text('all_relics')}</SiteLink>
+      </div>
       {owned.length === 0 ? (
-        <p className="text-[13px] text-muted">{text('my_cards_empty')}</p>
+        <p className="pk-empty px-0">{text('my_cards_empty')}</p>
       ) : (
-        <ul className="grid gap-2">
+        <div className="pk-mine-grid">
           {owned.map(({ selection, card }) => (
             <OwnedCard
               key={selection.row.id}
@@ -271,7 +361,7 @@ const MyCards = ({
               list={() => sale.choose(selection)}
             />
           ))}
-        </ul>
+        </div>
       )}
       {sale.selected && (
         <ItemDetailContext.Provider value="summary">
@@ -283,51 +373,6 @@ const MyCards = ({
           />
         </ItemDetailContext.Provider>
       )}
-    </section>
-  )
-}
-
-/** The latest pulls of every tier, pushed by the server: who pulled which card. It asks again whenever no
- *  other market view holds the socket's one observation (the sale dialog takes it while it is open). */
-const RecentPulls = ({ copy, text }: Readonly<{ copy: AppCopy; text: CopyText }>) => {
-  const observation = useSiteStore(({ marketplace }) => marketplace.observation)
-  const openings = useSiteStore(({ marketplace }) => marketplace.openings)
-  useEffect(() => {
-    const boxes = PACK_TIERS.flatMap(({ item_type }) => template_of(item_type) ?? [])
-    if (observation === null && boxes.length > 0)
-      dispatch_app({ type: 'market/observed', query: { kind: 'openings', boxes } })
-  }, [observation])
-  useEffect(
-    () => () => {
-      if (read_app_state().marketplace.observation?.kind === 'openings')
-        dispatch_app({ type: 'market/observed', query: null })
-    },
-    []
-  )
-  const pulls = (openings ?? []).flatMap((row) => {
-    const card = pack_card(rolled_item_types().get(row.rolled_template) ?? '')
-    return card ? [{ row, card }] : []
-  })
-  return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-busy={openings === null}>
-      <h3 className="text-xs font-semibold tracking-[0.16em] text-muted uppercase">{text('pulls')}</h3>
-      {openings !== null && pulls.length === 0 && <p className="text-[13px] text-muted">{text('pulls_empty')}</p>}
-      {openings === null && <div className="aui-skeleton h-10" />}
-      <ul className="grid gap-1">
-        {pulls.slice(0, PULLS_SHOWN).map(({ row, card }) => (
-          <li
-            key={row.id}
-            className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 border-t border-hair py-1.5 text-[13px] first:border-t-0"
-          >
-            <img alt="" className="size-8 object-contain" src={item_detail_icon(card.item_type) ?? undefined} />
-            <span className="min-w-0 truncate">
-              <b className="font-semibold">{card.name}</b>
-              <span className="text-muted"> · {card_line(copy, text, card)}</span>
-            </span>
-            <code className="text-xs text-faint">{short_address(row.opener)}</code>
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }
@@ -351,25 +396,28 @@ export const PacksSection = ({ copy, wallet }: Readonly<{ copy: AppCopy; wallet:
     finance.dispatch({ type: 'request', request: { kind: 'refresh' } })
   }
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6" data-packs="">
-      <p className="flex items-baseline gap-3">
-        <span className="text-xs font-semibold tracking-[0.16em] text-muted uppercase">{text('pot')}</span>
-        <strong className="font-mono text-lg text-gold tabular-nums">
-          {text('kares', { amount: price(house.pot) })}
-        </strong>
-      </p>
-      <TierPicker text={text} price={price} house={house} tier={tier} pick={pick} />
-      <BuyRow
-        copy={copy}
-        text={text}
-        price={price}
-        cost={cost}
-        balance={finance.state.balances?.kares_balance ?? null}
-        signed_in={wallet !== null}
-        buy={set_buying}
-      />
-      <Ladder copy={copy} text={text} price={price} house={house} tier={tier} />
-      <RecentPulls copy={copy} text={text} />
+    <div className="pk" data-packs="">
+      <div className="pk-grid">
+        <div className="pk-left">
+          <div className="pk-stage">
+            <img alt="" src={still} />
+          </div>
+          <Tiers text={text} price={price} house={house} tier={tier} pick={pick} />
+          <Buy
+            copy={copy}
+            text={text}
+            price={price}
+            cost={cost}
+            balance={finance.state.balances?.kares_balance ?? null}
+            signed_in={wallet !== null}
+            buy={set_buying}
+          />
+        </div>
+        <aside className="pk-aside">
+          <Ladder text={text} price={price} house={house} tier={tier} />
+          <RecentPulls text={text} />
+        </aside>
+      </div>
       {wallet && <MyCards copy={copy} text={text} price={price} house={house} finance={finance} />}
       {buying !== null && cost !== null && (
         <Suspense fallback={null}>
