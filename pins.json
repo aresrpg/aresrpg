@@ -12563,5 +12563,9 @@
   "kares_community_pool": {
     "id": "0x331fb88663bd219992f4bfdc9ac52da1d233964b9dd4e246f66a328929502c93",
     "shared_version": "1109636210"
+  },
+  "kares_pack_house": {
+    "id": "0x65359f4fd477cc92e9d38dac26b5a89fd21be1fb22d271db74cdc7ba7188d46a",
+    "shared_version": "1109636211"
   }
 }

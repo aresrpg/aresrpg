@@ -456,18 +456,27 @@ test('the pack house decodes one object read and its treasury transactions name 
   ])
   expect(() => decode_pack_house({ id: id(900), treasury: owner, pot: '-1' })).toThrow('Invalid pack house')
   // The house module arrives in a rewards upgrade: its type names that upgrade's package, never the original.
+  // Captured from mainnet: House 0x65359f4f…d46a at version 1109636211, read through GraphQL on 2026-12-02.
   const stored = {
-    id: id(900),
-    treasury: owner,
+    id: '0x65359f4fd477cc92e9d38dac26b5a89fd21be1fb22d271db74cdc7ba7188d46a',
+    treasury: '0x37cf46b499f740e653644bd2f7a8ed97f248e8b3c69d5d12c97d7845a54c0cd8',
+    game: '427af9b0d1cc5145a5112bd5b473dd615d48b5389de296eb7c512afdec160e1d::api::CardBurned',
     treasury_bps: '100',
     burn_bps: '100',
-    pot: { value: '214' },
-    packs: price_rows([]),
-    cards: price_rows([]),
+    pot: '0',
+    packs: { contents: [] },
+    cards: { contents: [] },
   }
   const read = (type: string) =>
     read_pack_house({ core: { getObjects: async () => ({ objects: [{ type, json: stored }] }) } } as never, pins)
-  expect((await read(`${id(555)}::packs::House<${pins.kares_coin_type}>`))?.pot).toBe(214n)
+  const captured = await read(`${id(555)}::packs::House<${pins.kares_coin_type}>`)
+  expect([
+    captured?.pot,
+    captured?.treasury_bps,
+    captured?.burn_bps,
+    captured?.packs.size,
+    captured?.cards.size,
+  ]).toEqual([0n, 100, 100, 0, 0])
   for (const type of [
     `${id(555)}::packs::House<${id(98)}::other::OTHER>`,
     `${id(555)}::staking::House<${pins.kares_coin_type}>`,
