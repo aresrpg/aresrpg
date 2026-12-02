@@ -61,6 +61,10 @@ const PackOpening = ({
           .rolls
       }
       act={act}
+      worth={(item_type) => {
+        const back = price_of(house.cards, item_type)
+        return back === null ? null : `${text('col_back')} ${text('kares', { amount: numbers.amount(back, 0) })}`
+      }}
     />
   )
 }

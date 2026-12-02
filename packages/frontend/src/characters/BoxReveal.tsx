@@ -44,12 +44,14 @@ const BoxGrid = ({
   phase,
   rolled,
   text,
+  worth,
 }: Readonly<{
   item_type: string
   count: number
   phase: BoxPhase
   rolled: readonly BoxResult[] | null
   text: CopyText
+  worth?: (item_type: string) => string | null
 }>) => (
   <div className="boxreveal__grid" data-single={count === 1 ? '' : undefined}>
     {Array.from({ length: count }, (_, index) => (
@@ -58,7 +60,14 @@ const BoxGrid = ({
         className="boxreveal__cell"
         style={{ '--reveal-delay': `${Math.min(index, 8) * 45}ms` } as CSSProperties}
       >
-        <BoxRevealCell item_type={item_type} phase={phase} roll={rolled?.[index]} text={text} sound={index === 0} />
+        <BoxRevealCell
+          item_type={item_type}
+          phase={phase}
+          roll={rolled?.[index]}
+          text={text}
+          sound={index === 0}
+          worth={worth}
+        />
       </div>
     ))}
   </div>
@@ -95,6 +104,7 @@ export const BoxReveal = ({
   close,
   open,
   act,
+  worth,
 }: Readonly<{
   box: Readonly<Pick<ItemRow, 'item_type' | 'name'>>
   count: number
@@ -103,6 +113,8 @@ export const BoxReveal = ({
   open: BoxOpen
   /** A drawn opening in place of the charge and the carousel. It calls `done` when its reward has landed. */
   act?: (rolled: readonly BoxResult[] | null, done: () => void) => ReactNode
+  /** What each reward is worth, shown under its name in place of its amount. */
+  worth?: (item_type: string) => string | null
 }>) => {
   const t = copy_text(copy.characters_page)
   const wallet = useAppStore(({ session }) => session.wallet)
@@ -219,7 +231,7 @@ export const BoxReveal = ({
             {act && phase !== 'reveal' ? (
               <div className="boxreveal__act">{act(rolled, skip)}</div>
             ) : (
-              <BoxGrid item_type={box.item_type} count={count} phase={phase} rolled={rolled} text={t} />
+              <BoxGrid item_type={box.item_type} count={count} phase={phase} rolled={rolled} text={t} worth={worth} />
             )}
           </div>
           <footer className="boxreveal__footer" onClick={(event) => event.stopPropagation()}>

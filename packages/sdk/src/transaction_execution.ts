@@ -263,9 +263,10 @@ export const create_transaction_execution = ({
       })
     },
     recover_pending,
-    before_next: async (wait_for_visibility?: boolean): Promise<void> => {
+    /** Resolves true when this lane's last receipt was awaited and is now visible on the node. */
+    before_next: async (wait_for_visibility?: boolean): Promise<boolean> => {
       const record = await load_pending()
-      if (!record) return
+      if (!record) return false
       if (record.phase === 'recovered')
         throw new Error(
           `[sdk] previous transaction recovered: ${record.digest}; refresh your game state before trying again`
@@ -278,13 +279,14 @@ export const create_transaction_execution = ({
         )
       }
       // A certified receipt already resolves outcome; checked write resolution need not reread it.
-      if (wait_for_visibility === false) return
+      if (wait_for_visibility === false) return false
       try {
         await bounded_request(
           (signal) => core.waitForTransaction({ digest: record.digest, signal }),
           recovery_timeout_ms
         )
         pending = null
+        return true
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : String(cause)
         throw new Error(

@@ -6,7 +6,8 @@ import type { ItemRow } from '@aresrpg/protocol'
 import type { AuthSession } from '@aresrpg/sdk/auth'
 import { PACK_POT_SHORT, type PackHouse } from '@aresrpg/sdk/kares'
 import { Button, ItemStatLine } from '@aresrpg/ui'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import still from '../assets/packs/still.webp'
 import { ItemDetailContext } from '../components/ItemDetailContext.ts'
@@ -244,7 +245,7 @@ const RecentPulls = ({ text }: Readonly<{ text: CopyText }>) => {
   )
 }
 
-/** One owned card: list it on the market, or sell it back to the house in two presses. */
+/** One owned card: list it on the market, or sell it back to the house in one press. */
 const OwnedCard = ({
   copy,
   text,
@@ -253,7 +254,7 @@ const OwnedCard = ({
   card,
   back,
   refused,
-  busy,
+  selling,
   sell,
   list,
 }: Parts &
@@ -264,15 +265,17 @@ const OwnedCard = ({
     back: bigint | null
     /** The house refused this card's last sell-back for a short pot. Pressing again asks again. */
     refused: boolean
-    busy: boolean
+    /** This card's sell-back is running or waiting its turn. */
+    selling: boolean
     sell: () => void
     list: () => void
   }>) => {
-  const [armed, arm] = useState(false)
-  const label = (amount: bigint): string =>
-    refused && !armed ? text('out_of_funds') : text(armed ? 'confirm_sell' : 'sell_back', { amount: price(amount) })
+  const label = (amount: bigint): string => {
+    if (selling) return text('selling')
+    return refused ? text('out_of_funds') : text('sell_back', { amount: price(amount) })
+  }
   return (
-    <article className="pk-mc">
+    <article className="pk-mc" data-selling={selling ? '' : undefined}>
       <img alt={row.name} src={item_detail_icon(row.item_type) ?? undefined} />
       <div className="pk-mc-meta">
         <Grade text={text} card={card} />
@@ -290,25 +293,41 @@ const OwnedCard = ({
         </div>
       )}
       <div className="pk-mc-acts">
-        <Button disabled={busy} onClick={list} type="button">
+        <Button disabled={selling} onClick={list} type="button">
           {text('list')}
         </Button>
         {back !== null && (
-          <Button
-            tone={armed ? 'primary' : undefined}
-            disabled={busy}
-            onBlur={() => arm(false)}
-            onClick={() => {
-              arm(!armed)
-              if (armed) sell()
-            }}
-            type="button"
-          >
+          <Button disabled={selling} onClick={sell} type="button">
             {label(back)}
           </Button>
         )}
       </div>
     </article>
+  )
+}
+
+/** A sold card, said once per receipt: the coin sound, one shake of the page and the amount in large type. */
+const SoldPop = ({
+  sold,
+  text,
+  price,
+  done,
+}: Parts & Readonly<{ sold: Readonly<{ digest: string; amount: bigint }>; done: () => void }>) => {
+  useEffect(() => {
+    // The audio registry is game-side code: it loads with the first sale, not with the page.
+    void import('../game/audio/audio_registry.ts').then(({ play_audio }) => play_audio('sale', 0.6))
+    const page = document.documentElement
+    page.removeAttribute('data-pk-quake')
+    // Reading the box restarts the animation when two sales land close together.
+    void page.offsetWidth
+    page.setAttribute('data-pk-quake', '')
+    return () => page.removeAttribute('data-pk-quake')
+  }, [sold.digest])
+  return createPortal(
+    <output className="pk-sold" aria-live="polite" onAnimationEnd={done}>
+      +{text('kares', { amount: price(sold.amount) })}
+    </output>,
+    document.body
   )
 }
 
@@ -327,16 +346,35 @@ const MyCards = ({
   })
   // The pot is never checked here: the house alone says whether it can pay, by refusing the transaction.
   const [asked, ask] = useState<string | null>(null)
-  const refused = finance.state.request === null && finance.state.error === PACK_POT_SHORT
-  const sell = (row: Readonly<ItemRow>): void => {
+  const { request, queued, digest, error } = finance.state
+  const refused = request === null && error === PACK_POT_SHORT
+  const running = request?.kind === 'execute' && request.action.kind === 'card_sell' ? request.action : null
+  const selling = new Set(
+    [...(running ? [running] : []), ...queued].flatMap((action) =>
+      action.kind === 'card_sell' ? [action.item_id] : []
+    )
+  )
+  // Presses line up: each card is sold in its turn, behind the one that is running. The price asked is kept
+  // per card, because a sold card can leave the bag before its receipt is read here.
+  const asked_prices = useRef(new Map<string, bigint>())
+  const sell = (row: Readonly<ItemRow>, back: bigint): void => {
     ask(row.id)
+    asked_prices.current.set(row.id, back)
     finance.dispatch({
       type: 'request',
       request: { kind: 'execute', action: { kind: 'card_sell', item_id: row.id, kiosk: row.kiosk } },
     })
   }
+  // A receipt is the sale: its amount is the price asked for the card that was running when it arrived.
+  const [sold, set_sold] = useState<Readonly<{ digest: string; amount: bigint }> | null>(null)
+  const running_id = running?.item_id
+  useEffect(() => {
+    const amount = running_id ? asked_prices.current.get(running_id) : undefined
+    if (digest && amount !== undefined) set_sold((last) => (last?.digest === digest ? last : { digest, amount }))
+  }, [digest, running_id])
   return (
     <section className="pk-mine">
+      {sold && <SoldPop key={sold.digest} sold={sold} text={text} price={price} done={() => set_sold(null)} />}
       <div className="pk-mine-h">
         <h2>{text('my_cards')}</h2>
         <span>{owned.length}</span>
@@ -346,21 +384,24 @@ const MyCards = ({
         <p className="pk-empty px-0">{text('my_cards_empty')}</p>
       ) : (
         <div className="pk-mine-grid">
-          {owned.map(({ selection, card }) => (
-            <OwnedCard
-              key={selection.row.id}
-              copy={copy}
-              text={text}
-              price={price}
-              row={selection.row}
-              card={card}
-              back={price_of(house.cards, card.item_type)}
-              refused={refused && asked === selection.row.id}
-              busy={finance.state.request !== null}
-              sell={() => sell(selection.row)}
-              list={() => sale.choose(selection)}
-            />
-          ))}
+          {owned.map(({ selection, card }) => {
+            const back = price_of(house.cards, card.item_type)
+            return (
+              <OwnedCard
+                key={selection.row.id}
+                copy={copy}
+                text={text}
+                price={price}
+                row={selection.row}
+                card={card}
+                back={back}
+                refused={refused && asked === selection.row.id}
+                selling={selling.has(selection.row.id)}
+                sell={() => back !== null && sell(selection.row, back)}
+                list={() => sale.choose(selection)}
+              />
+            )
+          })}
         </div>
       )}
       {sale.selected && (
@@ -383,7 +424,7 @@ export const PacksSection = ({ copy, wallet }: Readonly<{ copy: AppCopy; wallet:
   const price: Price = (value) => numbers.amount(value, 0)
   const out_of_funds = text('out_of_funds')
   const refusals = useMemo(() => ({ [PACK_POT_SHORT]: out_of_funds }), [out_of_funds])
-  const finance = useFinance({ network: env.network, rpc_url: env.sui_rpc_url }, wallet, text('sold'), refusals)
+  const finance = useFinance({ network: env.network, rpc_url: env.sui_rpc_url }, wallet, undefined, refusals)
   const { loaded, house } = useHouse(finance)
   const [picked, pick] = useState<string | null>(null)
   const [buying, set_buying] = useState<number | null>(null)

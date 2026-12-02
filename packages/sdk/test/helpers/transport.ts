@@ -65,7 +65,7 @@ const resolve_gas =
     calls: { resolutions: number; simulations: number },
     simulate_ok: boolean,
     failure_message: string,
-    resolution_failure?: string
+    resolution_failure?: string | (() => string | undefined)
   ): TransactionPlugin =>
   async (transaction_data, options, next) => {
     calls.resolutions += 1
@@ -81,7 +81,8 @@ const resolve_gas =
           : Inputs.SharedObjectRef({ objectId, initialSharedVersion: '1', mutable: !system && (mutable ?? true) })
     })
     if (!options.onlyTransactionKind) {
-      if (resolution_failure) throw new Error(resolution_failure)
+      const refusal = typeof resolution_failure === 'function' ? resolution_failure() : resolution_failure
+      if (refusal) throw new Error(refusal)
       calls.simulations += 1
       if (!simulate_ok) throw new Error(`[sdk] dry run failed — transaction NOT submitted: ${failure_message}`)
       transaction_data.gasData.price ??= '1000'
@@ -149,8 +150,8 @@ export const fake_client = ({
   visibility_failures?: number
   /** what the simulated failure says — the SDK reads it to tell OUR budget from THEIR wallet */
   failure_message?: string
-  /** raw error thrown while building, before signing or submission */
-  resolution_failure?: string
+  /** raw error thrown while building, before signing or submission; a function scripts it per build */
+  resolution_failure?: string | (() => string | undefined)
   /** objectId → how many reads this node answers empty before the object shows up */
   lag?: Map<string, number>
   /** objectId → versions returned across reads, for receipt-fresh node-lag tests */

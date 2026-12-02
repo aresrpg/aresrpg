@@ -41,7 +41,7 @@ import {
   type TransactionStorage,
   type TransactionJournal,
 } from './transaction_execution.ts'
-import { transaction_resolution_error } from './transaction_error.ts'
+import { pre_submission_version_race, transaction_resolution_error } from './transaction_error.ts'
 
 export type { Pins }
 export * from './ptb.ts'
@@ -420,7 +420,15 @@ export function SDK({
     require_write_transport(sui_client)
     // Unresolved gas forces checked Core simulation; pre-resolved writes retain the ledger barrier.
     await execution.before_next(tx.getData().gasData.payment !== null)
-    await prepare_transaction(tx, sender, { budget })
+    try {
+      await prepare_transaction(tx, sender, { budget })
+    } catch (error) {
+      // The resolving node may not hold this lane's last receipt yet. Nothing is signed: wait for that
+      // receipt there and resolve once more. A version that came from elsewhere has no receipt to wait
+      // for here: the SDK owns no timer, so that timing stays with the caller.
+      if (!pre_submission_version_race(error) || !(await execution.before_next(true))) throw error
+      await prepare_transaction(tx, sender, { budget })
+    }
     let signed: Awaited<ReturnType<TransactionSigner>>
     try {
       before_sign?.()
@@ -487,7 +495,7 @@ export function SDK({
     execute,
     is_transaction_idle: execution.is_transaction_idle,
     recover_pending_transaction: () => execution.enqueue(execution.recover_pending),
-    synchronize_transactions: () => execution.enqueue(execution.before_next),
+    synchronize_transactions: (): Promise<void> => execution.enqueue(async () => void (await execution.before_next())),
     execute_personal_kiosk,
     read_sui_balance_snapshot: () => balance.read_snapshot(sender ?? ''),
     read_sui_balance: () => balance.read(sender ?? ''),

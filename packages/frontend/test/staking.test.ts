@@ -134,6 +134,32 @@ test('a certified payment keeps its digest, blocks another write until re-read, 
   expect(unread).toMatchObject({ digest: 'paid-once', snapshot: null, request: null })
   expect(reduce_finance(unread, stake(1n))).toBe(unread)
   expect(reduce_finance(unread, { type: 'request', request: { kind: 'refresh' } }).digest).toBe('paid-once')
+  // Card sells wait their turn: pressing several cards sells them one after another, each card once.
+  const sell = (item_id: string) =>
+    ({ type: 'request', request: { kind: 'execute', action: { kind: 'card_sell', item_id, kiosk: '0xk' } } }) as const
+  const selling = [sell('0xa'), sell('0xb'), sell('0xa'), sell('0xb'), sell('0xc')].reduce(reduce_finance, loaded())
+  expect([selling.request, selling.queued.map((action) => action.kind === 'card_sell' && action.item_id)]).toEqual([
+    sell('0xa').request,
+    ['0xb', '0xc'],
+  ])
+  // Another kind of payment is still refused while one runs.
+  expect(reduce_finance(selling, stake(1n))).toBe(selling)
+  const sold = reduce_finance(selling, { type: 'receipt', sequence: selling.sequence, digest: 'sold-a' })
+  const second = reduce_finance(sold, {
+    type: 'snapshot',
+    sequence: sold.sequence,
+    snapshot: snapshot(),
+    balances: null,
+  })
+  expect([second.request, second.queued.length, second.digest, second.sequence]).toEqual([
+    sell('0xb').request,
+    1,
+    null,
+    sold.sequence + 1,
+  ])
+  // A refusal stops the line: the cards left keep their button.
+  const stopped = reduce_finance(second, { type: 'failed', sequence: second.sequence, error: 'pack_pot_short' })
+  expect([stopped.request, stopped.queued, failed_transaction(stopped, second)]).toEqual([null, [], 'pack_pot_short'])
   // A new payment never inherits the previous success.
   const next = reduce_finance({ ...loaded(), digest: 'previous' }, stake(1n))
   expect(next.digest).toBeNull()
@@ -327,11 +353,13 @@ test('each card pack tier grades its five cards by odds, and a purchase is drawn
     // A card belongs to one tier: its price is that tier's.
     for (const card of cards) expect(pack_card(card.item_type)).toBe(card)
   }
-  const [linen, brass] = PACK_TIERS
-  expect(linen!.cards[4]!.stats).toEqual([
+  const [linen, brass, , sovereign] = PACK_TIERS
+  // Only the most expensive pack holds cards with stats.
+  expect(sovereign!.cards[4]!.stats).toEqual([
     ['movement', 1],
     ['action', 1],
   ])
+  expect([linen, brass].flatMap((tier) => tier!.cards.flatMap(({ stats }) => stats))).toEqual([])
   expect(rarest_card([linen!.cards[0]!.item_type, brass!.cards[3]!.item_type, 'wheat'])?.grade).toBe('legendary')
   expect(rarest_card(['wheat'])).toBeUndefined()
 })

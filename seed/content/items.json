@@ -8801,211 +8801,31 @@
     "item_type": "card_linen_red_ant",
     "name": "Linen Red Ant Card",
     "category": "relic",
-    "level": 1,
-    "stats": {
-      "min": {
-        "vitality": 20,
-        "wisdom": 0,
-        "strength": 0,
-        "intelligence": 0,
-        "chance": 0,
-        "agility": 0,
-        "range": 0,
-        "movement": 0,
-        "action": 0,
-        "critical": 0,
-        "raw_damage": 0,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      },
-      "max": {
-        "vitality": 20,
-        "wisdom": 0,
-        "strength": 0,
-        "intelligence": 0,
-        "chance": 0,
-        "agility": 0,
-        "range": 0,
-        "movement": 0,
-        "action": 0,
-        "critical": 0,
-        "raw_damage": 0,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      }
-    }
+    "level": 1
   },
   {
     "item_type": "card_linen_crowani",
     "name": "Linen Crowani Card",
     "category": "relic",
-    "level": 1,
-    "stats": {
-      "min": {
-        "vitality": 0,
-        "wisdom": 0,
-        "strength": 10,
-        "intelligence": 10,
-        "chance": 10,
-        "agility": 10,
-        "range": 0,
-        "movement": 0,
-        "action": 0,
-        "critical": 0,
-        "raw_damage": 0,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      },
-      "max": {
-        "vitality": 0,
-        "wisdom": 0,
-        "strength": 10,
-        "intelligence": 10,
-        "chance": 10,
-        "agility": 10,
-        "range": 0,
-        "movement": 0,
-        "action": 0,
-        "critical": 0,
-        "raw_damage": 0,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      }
-    }
+    "level": 1
   },
   {
     "item_type": "card_linen_golden_lorito",
     "name": "Linen Golden Lorito Card",
     "category": "relic",
-    "level": 1,
-    "stats": {
-      "min": {
-        "vitality": 60,
-        "wisdom": 10,
-        "strength": 0,
-        "intelligence": 0,
-        "chance": 0,
-        "agility": 0,
-        "range": 0,
-        "movement": 0,
-        "action": 0,
-        "critical": 0,
-        "raw_damage": 0,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      },
-      "max": {
-        "vitality": 60,
-        "wisdom": 10,
-        "strength": 0,
-        "intelligence": 0,
-        "chance": 0,
-        "agility": 0,
-        "range": 0,
-        "movement": 0,
-        "action": 0,
-        "critical": 0,
-        "raw_damage": 0,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      }
-    }
+    "level": 1
   },
   {
     "item_type": "card_linen_araknomath",
     "name": "Linen Araknomath Card",
     "category": "relic",
-    "level": 1,
-    "stats": {
-      "min": {
-        "vitality": 100,
-        "wisdom": 0,
-        "strength": 0,
-        "intelligence": 0,
-        "chance": 0,
-        "agility": 0,
-        "range": 0,
-        "movement": 0,
-        "action": 0,
-        "critical": 2,
-        "raw_damage": 10,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      },
-      "max": {
-        "vitality": 100,
-        "wisdom": 0,
-        "strength": 0,
-        "intelligence": 0,
-        "chance": 0,
-        "agility": 0,
-        "range": 0,
-        "movement": 0,
-        "action": 0,
-        "critical": 2,
-        "raw_damage": 10,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      }
-    }
+    "level": 1
   },
   {
     "item_type": "card_linen_royal_fuwa",
     "name": "Linen Royal Fuwa Card",
     "category": "relic",
-    "level": 1,
-    "stats": {
-      "min": {
-        "vitality": 0,
-        "wisdom": 0,
-        "strength": 0,
-        "intelligence": 0,
-        "chance": 0,
-        "agility": 0,
-        "range": 0,
-        "movement": 1,
-        "action": 1,
-        "critical": 0,
-        "raw_damage": 0,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      },
-      "max": {
-        "vitality": 0,
-        "wisdom": 0,
-        "strength": 0,
-        "intelligence": 0,
-        "chance": 0,
-        "agility": 0,
-        "range": 0,
-        "movement": 1,
-        "action": 1,
-        "critical": 0,
-        "raw_damage": 0,
-        "earth_resistance": 0,
-        "fire_resistance": 0,
-        "water_resistance": 0,
-        "air_resistance": 0
-      }
-    }
+    "level": 1
   },
   {
     "item_type": "card_pack_brass",
@@ -9179,30 +8999,210 @@
     "item_type": "card_sovereign_red_ant",
     "name": "Sovereign Red Ant Card",
     "category": "relic",
-    "level": 1
+    "level": 1,
+    "stats": {
+      "min": {
+        "vitality": 20,
+        "wisdom": 0,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      },
+      "max": {
+        "vitality": 20,
+        "wisdom": 0,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      }
+    }
   },
   {
     "item_type": "card_sovereign_crowani",
     "name": "Sovereign Crowani Card",
     "category": "relic",
-    "level": 1
+    "level": 1,
+    "stats": {
+      "min": {
+        "vitality": 0,
+        "wisdom": 0,
+        "strength": 10,
+        "intelligence": 10,
+        "chance": 10,
+        "agility": 10,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      },
+      "max": {
+        "vitality": 0,
+        "wisdom": 0,
+        "strength": 10,
+        "intelligence": 10,
+        "chance": 10,
+        "agility": 10,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      }
+    }
   },
   {
     "item_type": "card_sovereign_golden_lorito",
     "name": "Sovereign Golden Lorito Card",
     "category": "relic",
-    "level": 1
+    "level": 1,
+    "stats": {
+      "min": {
+        "vitality": 60,
+        "wisdom": 10,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      },
+      "max": {
+        "vitality": 60,
+        "wisdom": 10,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      }
+    }
   },
   {
     "item_type": "card_sovereign_araknomath",
     "name": "Sovereign Araknomath Card",
     "category": "relic",
-    "level": 1
+    "level": 1,
+    "stats": {
+      "min": {
+        "vitality": 100,
+        "wisdom": 0,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 2,
+        "raw_damage": 10,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      },
+      "max": {
+        "vitality": 100,
+        "wisdom": 0,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 2,
+        "raw_damage": 10,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      }
+    }
   },
   {
     "item_type": "card_sovereign_royal_fuwa",
     "name": "Sovereign Royal Fuwa Card",
     "category": "relic",
-    "level": 1
+    "level": 1,
+    "stats": {
+      "min": {
+        "vitality": 0,
+        "wisdom": 0,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 1,
+        "action": 1,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      },
+      "max": {
+        "vitality": 0,
+        "wisdom": 0,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 1,
+        "action": 1,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      }
+    }
   }
 ]

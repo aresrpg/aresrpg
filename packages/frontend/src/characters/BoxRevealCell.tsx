@@ -27,7 +27,16 @@ export const BoxRevealCell = ({
   roll,
   text,
   sound = true,
-}: Readonly<{ item_type: string; phase: BoxPhase; roll?: BoxResult; text: CopyText; sound?: boolean }>) => {
+  worth,
+}: Readonly<{
+  item_type: string
+  phase: BoxPhase
+  roll?: BoxResult
+  text: CopyText
+  sound?: boolean
+  /** What a reward is worth, said under its name in place of its amount: a pack card's sell-back price. */
+  worth?: (item_type: string) => string | null
+}>) => {
   if (phase === 'spinning' && roll) return <BoxCarousel box={item_type} reward={roll.item_type} sound={sound} />
   if (phase !== 'reveal') return <OpeningBox item_type={item_type} />
   return (
@@ -41,7 +50,7 @@ export const BoxRevealCell = ({
             src={item_detail_icon(roll.item_type) ?? undefined}
           />
           <div className="boxreveal__reward-name">{items_by_type[roll.item_type]?.name}</div>
-          <strong className="boxreveal__quantity">×{roll.amount}</strong>
+          <strong className="boxreveal__quantity">{worth?.(roll.item_type) ?? `×${String(roll.amount)}`}</strong>
         </div>
       ) : (
         <div aria-busy="true" className="boxreveal__card boxreveal__card--resolving">

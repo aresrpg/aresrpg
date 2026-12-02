@@ -429,3 +429,83 @@
     white-space: normal;
   }
 }
+
+/* A sold card: the amount lands large over the page and leaves; the page content shakes once under the
+   steady header. The amount is drawn on the body, outside the shaken content. Both are transforms. */
+.pk-mc[data-selling] {
+  opacity: 0.55;
+}
+.pk-sold {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font: 800 clamp(40px, 9vw, 112px) / 1 var(--aui-font-title);
+  color: var(--aui-hue-gold);
+  text-shadow:
+    0 2px 0 var(--aui-void),
+    0 0 40px color-mix(in srgb, currentColor 45%, transparent);
+  animation: pk-sold 1.1s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes pk-sold {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  24%,
+  70% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-40px) scale(1);
+  }
+}
+:root[data-pk-quake] .site-main {
+  animation: pk-quake 0.36s linear;
+}
+@keyframes pk-quake {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translate(-7px, 3px);
+  }
+  30% {
+    transform: translate(6px, -4px);
+  }
+  45% {
+    transform: translate(-5px, -2px);
+  }
+  60% {
+    transform: translate(4px, 3px);
+  }
+  80% {
+    transform: translate(-2px, 1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-pk-quake] .site-main {
+    animation: none;
+  }
+  .pk-sold {
+    animation: pk-sold-still 1.1s linear both;
+  }
+  @keyframes pk-sold-still {
+    0%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

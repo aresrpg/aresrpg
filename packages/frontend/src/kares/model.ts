@@ -25,6 +25,8 @@ export type FinanceState = Readonly<{
   balances: FinanceBalances | null
   sequence: number
   request: FinanceRequest | null
+  /** Actions waiting behind the running request, in the order they were asked. */
+  queued: readonly FinanceAction[]
   error: string | null
   stale: boolean
   unfunded: boolean
@@ -49,6 +51,7 @@ export const initial_finance = (address: string | null = null): FinanceState => 
   balances: null,
   sequence: 0,
   request: null,
+  queued: [],
   error: null,
   stale: false,
   unfunded: false,
@@ -56,14 +59,28 @@ export const initial_finance = (address: string | null = null): FinanceState => 
 })
 
 export const reduce_finance = (state: FinanceState, input: FinanceInput): FinanceState => {
-  if (input.type === 'resume') return { ...state, sequence: state.sequence + 1, request: { kind: 'refresh' } }
+  if (input.type === 'resume')
+    return { ...state, sequence: state.sequence + 1, request: { kind: 'refresh' }, queued: [] }
   if (input.type === 'request') return begin_request(state, input.request)
   if (input.sequence !== state.sequence) return state
   return finish_finance(state, input)
 }
 
+/** Actions whose terms are not read from the snapshot. One may wait its turn behind a running request;
+ * every other payment is refused until the figures are read again. */
+const WAITS_ITS_TURN: ReadonlySet<FinanceAction['kind']> = new Set(['card_sell'])
+const same_action = (left: FinanceAction, right: FinanceAction): boolean =>
+  WAITS_ITS_TURN.has(left.kind) && JSON.stringify(left) === JSON.stringify(right)
+
+const wait_turn = (state: FinanceState, action: FinanceAction): FinanceState => {
+  const running = state.request?.kind === 'execute' ? [state.request.action] : []
+  if (!WAITS_ITS_TURN.has(action.kind) || [...running, ...state.queued].some((asked) => same_action(asked, action)))
+    return state
+  return { ...state, queued: [...state.queued, action] }
+}
+
 const begin_request = (state: FinanceState, request: FinanceRequest): FinanceState => {
-  if (state.request) return state
+  if (state.request) return request.kind === 'execute' ? wait_turn(state, request.action) : state
   if (request.kind === 'execute' && !state.snapshot) return state
   return {
     ...state,
@@ -74,23 +91,30 @@ const begin_request = (state: FinanceState, request: FinanceRequest): FinanceSta
   }
 }
 
+/** The request ended with fresh figures: the next waiting action starts, or the desk is idle. */
+const next_turn = (state: FinanceState): FinanceState => {
+  const [action, ...queued] = state.queued
+  return action ? begin_request({ ...state, queued }, { kind: 'execute', action }) : state
+}
+
 const finish_finance = (state: FinanceState, input: Extract<FinanceInput, { sequence: number }>): FinanceState => {
   switch (input.type) {
     case 'receipt':
       return { ...state, digest: input.digest, snapshot: null, balances: null }
     case 'snapshot':
-      return {
+      return next_turn({
         ...state,
         snapshot: input.snapshot,
         unfunded: input.snapshot === null,
         stale: false,
         balances: input.balances,
         request: null,
+        queued: input.snapshot ? state.queued : [],
         error: null,
         digest: input.digest ?? state.digest,
-      }
+      })
     case 'failed':
-      return { ...state, request: null, error: input.error, stale: input.stale === true }
+      return { ...state, request: null, queued: [], error: input.error, stale: input.stale === true }
   }
 }
 

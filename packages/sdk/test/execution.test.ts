@@ -102,6 +102,31 @@ test('a refused simulation never signs, submits or reports, whichever branch car
     '[sdk] transaction resolution failed — NOT submitted: provided version does not match for object 0x1, provided: 10 actual: 0x9'
   expect(pre_submission_version_race(new Error(lag))).toBe(true)
   expect([gas.calls.executions, build.calls.executions]).toEqual([0, 0])
+  // 2026-12-02 mainnet: a card pack claim was built milliseconds after its purchase, on a node that had
+  // not seen the purchase. The SDK waits for its own last receipt on that node and resolves once more.
+  for (const refusal of [
+    "provided version doesn't match for object 0x1, provided: 10 actual: 0x9",
+    'Object 0x0b557fca60665c5a8bcf9dfad7221727e03d995a1cbc5fe85407f6f0a6fd6dd1 not found',
+  ]) {
+    const script = { failures: 0 }
+    const behind = fake_client({
+      resolution_failure: () => (script.failures-- > 0 ? refusal : undefined),
+    })
+    const racing = await game(behind)
+    await racing.execute(raise_stat(racing))
+    script.failures = 1
+    await racing.execute(raise_stat(racing))
+    expect(behind.calls.executions).toBe(2)
+    // A node that stays behind is still one honest refusal.
+    script.failures = 2
+    await expect(racing.execute(raise_stat(racing))).rejects.toThrow(/NOT submitted/)
+    expect(behind.calls.executions).toBe(2)
+    // A lane with no receipt of its own has nothing to wait for: that timing stays with the caller.
+    const first_client = fake_client({ resolution_failure: refusal })
+    const first = await game(first_client)
+    await expect(first.execute(raise_stat(first))).rejects.toThrow(/NOT submitted/)
+    expect([first_client.calls.executions, first_client.calls.resolutions]).toEqual([0, 1])
+  }
   const graphql = SDK({
     client: sui_transport(new SuiGraphQLClient({ network: 'testnet', url: 'https://unused.invalid' })),
     address: id(99),

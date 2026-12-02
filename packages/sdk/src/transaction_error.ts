@@ -31,12 +31,14 @@ export const world_travel_refusal = (error: unknown): boolean => {
   return /abort code:\s*305\b/i.test(message) && message.includes('::world::prove_move')
 }
 
-/** A receipt-fresh owned ref may reach one resolver before another. Only pre-submission failures
- * are retry candidates; a digest-bearing execution is terminal. Timing belongs to the caller. */
+/** A receipt-fresh object may reach one resolver before another: the node then reports another version,
+ * or no object at all. Only pre-submission failures are retry candidates; a digest-bearing execution is
+ * terminal. The executor waits for its own last receipt on that node and resolves once more. */
 export const pre_submission_version_race = (error: unknown): boolean => {
   const message = readable_transaction_error(error)
   const stale_input =
     /provided version (?:doesn't|does not) match/i.test(message) ||
+    /\bObject 0x[\da-f]+ not found/i.test(message) ||
     /transaction needs to be rebuilt because object .* is unavailable for consumption, current version:/i.test(message)
   return !message.includes('failed on-chain') && message.includes('NOT submitted') && stale_input
 }
