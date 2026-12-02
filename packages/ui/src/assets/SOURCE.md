@@ -58,6 +58,10 @@ Source: generated image artifact `exec-f80f07d7-a168-4409-b884-d93e366beebe.png`
 
 Source: generated image artifact `exec-7a3360c5-08f3-4f93-9bd8-26d37ecf1470.png`
 
+## carved_packs.webp
+
+Source: generated with the local Codex image tool on 2026-12-02, with `carved_inventory.webp` and `carved_airdrop.webp` attached as the material and lighting references. A sealed card pack with one card rising from it, cropped to its outline and fitted to the 192 × 192 square.
+
 # Character interface art
 
 Native RGBA generation. Canonical 128px / 512px pairs use only Lanczos resizing.

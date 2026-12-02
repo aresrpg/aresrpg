@@ -87,11 +87,8 @@ const price_of =
     const price = parse_amount(value)
     return /^0x[0-9a-fA-F]{1,64}$/.test(template) && price !== null ? { kind, template, price } : null
   }
-const shares_of = ([treasury = '', burn = '']: readonly string[]): PackAdminIntent | null => {
-  const [treasury_bps, burn_bps] = [Number(treasury), Number(burn)]
-  const valid = [treasury, burn].every((value) => /^\d{1,5}$/.test(value)) && treasury_bps + burn_bps <= 10_000
-  return valid ? { kind: 'create', treasury_bps, burn_bps } : null
-}
+/** The split of every pack sale, in basis points: 1% to the treasury, 1% burned, the rest to the pot. */
+const HOUSE_SHARES = { treasury_bps: 100, burn_bps: 100 } as const
 
 export const PacksPanel = ({ copy }: Readonly<{ copy: Copy }>) => {
   const session = sui_session(useAppStore((state) => state.external_wallet).session)
@@ -132,20 +129,17 @@ export const PacksPanel = ({ copy }: Readonly<{ copy: Copy }>) => {
           {text(
             copy,
             'packs_absent',
-            'No house yet. Create it with the treasury wallet, then record its id in the deployment pins so the site can read it.'
+            'No house yet. Create it once with the treasury wallet. Then add its id to pins.json as kares_pack_house and release, so the site can read it.'
           )}
         </p>
-        <Form
-          label={text(copy, 'packs_create', 'Create the house')}
-          fields={[
-            text(copy, 'packs_treasury_bps', 'Treasury share, basis points'),
-            text(copy, 'packs_burn_bps', 'Burn share, basis points'),
-          ]}
-          action={text(copy, 'packs_create', 'Create the house')}
+        <button
+          className={`${KEY} w-fit`}
           disabled={busy}
-          build={shares_of}
-          run={run}
-        />
+          onClick={() => run({ kind: 'create', ...HOUSE_SHARES })}
+          type="button"
+        >
+          {text(copy, 'packs_create', 'Create the house · 1% treasury, 1% burned, 98% pot')}
+        </button>
       </section>
     )
   return (

@@ -12263,7 +12263,271 @@
     "0xb4e105a190309784941b9d48141daa46a22656806b7e91cc50ee4d25e7038660": "3702565d7cade08b",
     "0xa630f3d147761837980779add04db79668bd9829ef378325531030047bc741b3": "3865e0f5337021c7",
     "0xd8c445e0702ecde0b30c1ddbddbf167a0d0960a08c421484c9bda5c6db119027": "1dd955e17050ceeb",
-    "0xa968e9f9bdbd4ff075a014dba4586e34a08b21314fa519af21acca348b8dc114": "ff397c6da936e2df"
+    "0xa968e9f9bdbd4ff075a014dba4586e34a08b21314fa519af21acca348b8dc114": "ff397c6da936e2df",
+    "0xe4b07427487c86afdf0a938ef073b8219830fc454151cfe9029b46518ccf359e": {
+      "hash": "5b4990e7db91a42c",
+      "label": "item card_linen_red_ant",
+      "revisions": {
+        "0xe4b07427487c86afdf0a938ef073b8219830fc454151cfe9029b46518ccf359e": "1120897810:EV7QP2BNKH8B7ihXhNRrZq4wbtwWoWxha5CE5wZQeSq1"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x5c5c13662310cae8d6f101e8834418c3e2342b107d59b050b56702e43e2e4799": {
+      "hash": "c15b93e6f410a3f1",
+      "label": "item card_linen_crowani",
+      "revisions": {
+        "0x5c5c13662310cae8d6f101e8834418c3e2342b107d59b050b56702e43e2e4799": "1120897810:8sP4WfJr26AC6f7SV7Ws75ky78QoCnh4wkaLS8cN57Zz"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x6505d336294cdbbdf2ecae4063d9ab08bc51c64c57a865323e2f8af64838913c": {
+      "hash": "cccaa9d856fb1a7e",
+      "label": "item card_linen_golden_lorito",
+      "revisions": {
+        "0x6505d336294cdbbdf2ecae4063d9ab08bc51c64c57a865323e2f8af64838913c": "1120897810:A5RHUCyJCnFCzqiQYmetamwuyZ3kmNDa9SDVaiKLUuhh"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x73b671e862bebd9021749a3c931ec5349f43e5d0c2ed1ce5eb19d05f8f8f173a": {
+      "hash": "e0c54f9eb6143c73",
+      "label": "item card_linen_araknomath",
+      "revisions": {
+        "0x73b671e862bebd9021749a3c931ec5349f43e5d0c2ed1ce5eb19d05f8f8f173a": "1120897810:FnZ4ZLF4DAKWsX31U4drP5D52qKGg9xMG1ptC89w1sgA"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x1a5b44a57a63afecdede434ad7d86e9ba650bb362f4617294b9a95dd9e2544d9": {
+      "hash": "67f6a4eb39840378",
+      "label": "item card_linen_royal_fuwa",
+      "revisions": {
+        "0x1a5b44a57a63afecdede434ad7d86e9ba650bb362f4617294b9a95dd9e2544d9": "1120897810:97UaLsGBD2818XZdUN2preWiFDJP3wDuUL8Dz6vwaAcR"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x4d0f931bfa409175f11d8efd94bf0c72781fce8435ba2089e79de6a5ee52a2a2": {
+      "hash": "983040044b75f78f",
+      "label": "item card_brass_red_ant",
+      "revisions": {
+        "0x4d0f931bfa409175f11d8efd94bf0c72781fce8435ba2089e79de6a5ee52a2a2": "1120897810:9nKMF6Ke2puLnCYn6yKCoMajScvtwMU4oPGTqqCNKqit"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x8f698cb7db3c6b132d3cec5e113fc249241bb9ff50029a317443efa448abbd3c": {
+      "hash": "f47bd916e9d773f6",
+      "label": "item card_brass_crowani",
+      "revisions": {
+        "0x8f698cb7db3c6b132d3cec5e113fc249241bb9ff50029a317443efa448abbd3c": "1120897810:5VA9vwp4qpxvxyxxYemT9RN13TbGhZt4iSHoa4QqefcM"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x6ae9391f54f5c703f84e7953f6bba2fe13fce7128ad1c5e41273569d3c5c7638": {
+      "hash": "e25433d0c070b62d",
+      "label": "item card_brass_golden_lorito",
+      "revisions": {
+        "0x6ae9391f54f5c703f84e7953f6bba2fe13fce7128ad1c5e41273569d3c5c7638": "1120897810:EQCAkYPzoJ1UpFfCK3mvqM6zMEgyEnduuRffpwRP9NuA"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x17e218dead736fec937e36642fb9d0f9dc3da5681ff1575dcd9fddbe48ca88d6": {
+      "hash": "c512641946adec6a",
+      "label": "item card_brass_araknomath",
+      "revisions": {
+        "0x17e218dead736fec937e36642fb9d0f9dc3da5681ff1575dcd9fddbe48ca88d6": "1120897810:B6Yqh8b9eZ4yK2mCtbFQPsmrbsdy6UVcGHLCTcEZeJtj"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0xb3e8c88e462a5c4916cea0ddbb54438acb27c7d89b384170bb92c05846ede6bf": {
+      "hash": "83abe70c9d1bb8d5",
+      "label": "item card_brass_royal_fuwa",
+      "revisions": {
+        "0xb3e8c88e462a5c4916cea0ddbb54438acb27c7d89b384170bb92c05846ede6bf": "1120897810:FxsyB62RB6mJa5Hv2qqNw3XFWuNcuSAxw9pyWQi7vDJk"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x47d334ad8203d7f220fa8d808ca71a19ec04d6043e2b53615dae2dffd6dc9950": {
+      "hash": "ea8723ee600eae31",
+      "label": "item card_gilded_red_ant",
+      "revisions": {
+        "0x47d334ad8203d7f220fa8d808ca71a19ec04d6043e2b53615dae2dffd6dc9950": "1120897810:Cjh4h5gqKabCpZLyRRki9JBRH3hDeuL6XgWDRKLJynxv"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0xd322e1daccc24a3d625decf09fcbd718d8cda644785808ab6167b57c3a6a6509": {
+      "hash": "2318cba24e558684",
+      "label": "item card_gilded_crowani",
+      "revisions": {
+        "0xd322e1daccc24a3d625decf09fcbd718d8cda644785808ab6167b57c3a6a6509": "1120897810:Gdv9RtgmyJx2jmm9UsQVRNBQw9VcDLcGfJVw6naPCAPM"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0xd65e01edd6fdbcc6d50144509fc1da81a05b56cb136dc0b6bedac032f27ccf13": {
+      "hash": "44e7dcf9e09e41ff",
+      "label": "item card_gilded_golden_lorito",
+      "revisions": {
+        "0xd65e01edd6fdbcc6d50144509fc1da81a05b56cb136dc0b6bedac032f27ccf13": "1120897810:378ui3fWFtBeTq4K2UMGxBoiYmV2ZhxU4wHXBJefBya4"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x9a651cefd354e186de734bf630808ad3b0d4c324d85b53aa9a1afc6d2f7a7078": {
+      "hash": "bee475e1948c8d6a",
+      "label": "item card_gilded_araknomath",
+      "revisions": {
+        "0x9a651cefd354e186de734bf630808ad3b0d4c324d85b53aa9a1afc6d2f7a7078": "1120897810:76AJ5AmHQSyX8AbT6MUsH5FrVsq9UmpwNme8amsRo9VA"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x6379767bde9f880e1ab281d045bfa7145790ae2735039f2a8bfc12fa62593da1": {
+      "hash": "21803a2d6bc4ace3",
+      "label": "item card_gilded_royal_fuwa",
+      "revisions": {
+        "0x6379767bde9f880e1ab281d045bfa7145790ae2735039f2a8bfc12fa62593da1": "1120897810:12vAaZhHkJrL8GcRaa8w1nUEkDfWJdzmDQKNAsvTmFw2"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0xfb8322efd8ef1030bef285424d7b39920a7c6474b96fcab69c41e72d41ee5a3c": {
+      "hash": "88aba8cb245ddced",
+      "label": "item card_sovereign_red_ant",
+      "revisions": {
+        "0xfb8322efd8ef1030bef285424d7b39920a7c6474b96fcab69c41e72d41ee5a3c": "1120897810:HfJtGFEJyB7idjxu28tYU4WN6Hzz4tM968GhQFVyEJ5k"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x634ad8d1c6bb24bc461001f464288b24976878216bc958b550c3dfa0c7b89963": {
+      "hash": "92d5fd8173ece960",
+      "label": "item card_sovereign_crowani",
+      "revisions": {
+        "0x634ad8d1c6bb24bc461001f464288b24976878216bc958b550c3dfa0c7b89963": "1120897810:5manwRzP4mC22cUuggcMeUrbki2fV1V32eRivJGqzFEd"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x07d92ef4430ee33db4042f503492eb8969580376ac0cc5b6e2438dc8de817ee1": {
+      "hash": "2eb999b6986d4fcb",
+      "label": "item card_sovereign_golden_lorito",
+      "revisions": {
+        "0x07d92ef4430ee33db4042f503492eb8969580376ac0cc5b6e2438dc8de817ee1": "1120897810:Crs4gocGyeQocCjsEfjJoj3CPMy8JQU4ZFqLJb9KYeZ5"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x7964f65324d5dc60e2f4531e5a6279d67fb73f2c758c1a4e0d976e3e98fe6c85": {
+      "hash": "c43c94c5ee7decb2",
+      "label": "item card_sovereign_araknomath",
+      "revisions": {
+        "0x7964f65324d5dc60e2f4531e5a6279d67fb73f2c758c1a4e0d976e3e98fe6c85": "1120897810:ixBQpQZTbuvaQMnyNAUCYWnGvTk7DB3NexY6tAAwyp7"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x55736b6875188d26afface0f9c78499a9d2903e30cfc468251291993111004de": {
+      "hash": "abf921e7aa14a819",
+      "label": "item card_sovereign_royal_fuwa",
+      "revisions": {
+        "0x55736b6875188d26afface0f9c78499a9d2903e30cfc468251291993111004de": "1120897810:4vRJafp89cQ8iYJkGWNJPBik3CqwJSaFKDxdAQxMm8qs"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0x50e354aa328e669c8ee875d1af72c85affb79e844b10ed9dd95f8c7f85f2b155": {
+      "hash": "896e4460ad48a679",
+      "label": "item card_pack_linen",
+      "revisions": {
+        "0x50e354aa328e669c8ee875d1af72c85affb79e844b10ed9dd95f8c7f85f2b155": "1120897811:6Uk8QC5jzBhrJJDWnNvNrLvrSwPWgN2arVzpnZU5Vwp4"
+      },
+      "domain": "item",
+      "item": {
+        "category": "consumable"
+      }
+    },
+    "0xe6a6d95b03b75d0630c6ac9235134b507cb3d2220dbe3cb1a7b21f450c877e1c": {
+      "hash": "054440600a859340",
+      "label": "item card_pack_brass",
+      "revisions": {
+        "0xe6a6d95b03b75d0630c6ac9235134b507cb3d2220dbe3cb1a7b21f450c877e1c": "1120897811:5uqgYs29yjKisfEHkqB6C4gYoHmESnB8m37ftUvuWoYX"
+      },
+      "domain": "item",
+      "item": {
+        "category": "consumable"
+      }
+    },
+    "0x523c5cee7c44133b68689d673cb21ef2d48a36a19d9d17f9b9b8cc02ca9ebf31": {
+      "hash": "0d735a9dbe1aaeb8",
+      "label": "item card_pack_gilded",
+      "revisions": {
+        "0x523c5cee7c44133b68689d673cb21ef2d48a36a19d9d17f9b9b8cc02ca9ebf31": "1120897811:AwtAVnAuZd7AqMkA2QnX8iQgDe6Hn2Vab86pqa3NzDdH"
+      },
+      "domain": "item",
+      "item": {
+        "category": "consumable"
+      }
+    },
+    "0x3137f343529eca0b9460602400452dc02f38ef7b4e47faa9b39e9ad07b25cfe3": {
+      "hash": "918900ba878aa3b9",
+      "label": "item card_pack_sovereign",
+      "revisions": {
+        "0x3137f343529eca0b9460602400452dc02f38ef7b4e47faa9b39e9ad07b25cfe3": "1120897811:4GTm6aYfC7QmDCdti41n4fLLW81sugnfc2LKcS6aH3V3"
+      },
+      "domain": "item",
+      "item": {
+        "category": "consumable"
+      }
+    }
   },
   "kares_rewards_package": "0xb949a8f9ab1fcd65ae3015f2d6a7992f093ea4204a4ed452d8385f968cedd948",
   "kares_rewards_package_original": "0x1fbcc2f95306b6db869466c8b2c1461d5102b158584cced9036ee758c4b8cfce",

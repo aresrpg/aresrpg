@@ -15,6 +15,7 @@ import kolizeum from '../assets/carved_kolizeum.webp'
 import settings from '../assets/carved_settings.webp'
 import admin from '../assets/carved_admin.webp'
 import encyclopedia from '../assets/carved_encyclopedia.webp'
+import packs from '../assets/carved_packs.webp'
 
 const ART = {
   inventory,
@@ -32,6 +33,7 @@ const ART = {
   settings,
   admin,
   encyclopedia,
+  packs,
 }
 export type CarvedSymbol = keyof typeof ART
 export const CarvedIcon = ({ name, className = '' }: Readonly<{ name: CarvedSymbol; className?: string }>) => (

@@ -77,7 +77,7 @@ const sections = (copy: AppCopy): Readonly<Record<StakingSection, SectionRow>> =
       body: (session) => <AirdropPage copy={copy} session={session} />,
     },
     packs: {
-      icon: 'inventory',
+      icon: 'packs',
       title: packs('title'),
       line: packs('line'),
       body: (session) => <PacksSection copy={copy} wallet={session.wallet} />,
