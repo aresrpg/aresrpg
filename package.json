@@ -1,6 +1,6 @@
 {
   "name": "aresrpg",
-  "version": "3.0.12",
+  "version": "3.0.13",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.4",
