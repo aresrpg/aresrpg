@@ -10,6 +10,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import still from '../assets/packs/still.webp'
+import { PendingClaims } from '../characters/PendingClaims.tsx'
 import { ItemDetailContext } from '../components/ItemDetailContext.ts'
 import { item_detail_icon } from '../content/item_detail_assets.ts'
 import { rolled_item_types } from '../content/item_templates.ts'
@@ -380,6 +381,8 @@ const MyCards = ({
         <span>{owned.length}</span>
         <SiteLink href={SITE_ADDRESSES.portfolio}>{text('all_relics')}</SiteLink>
       </div>
+      {/* A card whose collect failed stays on chain: it is collected from here. */}
+      <PendingClaims copy={copy} />
       {owned.length === 0 ? (
         <p className="pk-empty px-0">{text('my_cards_empty')}</p>
       ) : (
