@@ -5,5 +5,5 @@
     "card_pack_gilded": 500000,
     "card_pack_sovereign": 1000000
   },
-  "sell_back_bps": [8000, 10000, 20000, 50000, 200000]
+  "sell_back_bps": [7100, 10000, 20000, 50000, 200000]
 }

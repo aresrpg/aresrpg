@@ -130,7 +130,7 @@ const template_of = (item_type: string): string =>
   [...rolled_item_types()].find(([, type]) => type === item_type)?.[0] ?? item_type
 const PACK_PRICES = { linen: 25_000n, brass: 100_000n, gilded: 500_000n, sovereign: 1_000_000n }
 const CARD_BPS = {
-  red_ant: 8_000n,
+  red_ant: 7_100n,
   crowani: 10_000n,
   golden_lorito: 20_000n,
   araknomath: 50_000n,

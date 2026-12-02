@@ -530,10 +530,10 @@ test('the authored price table becomes the house prices, and only the difference
     seed_pack_prices
   )
   expect([wanted.packs.length, wanted.cards.length]).toEqual([4, 20])
-  // Linen costs 25,000 KARES; its cards pay 0.8x, 1x, 2x, 5x and 20x, from the common card to the secret one.
+  // Linen costs 25,000 KARES; its cards pay 0.71x, 1x, 2x, 5x and 20x, from the common card to the secret one.
   expect(wanted.packs[0]!.price).toBe(25_000n * KARES_UNIT)
   expect(wanted.cards.slice(0, 5).map(({ price }) => price / KARES_UNIT)).toEqual([
-    20_000n,
+    17_750n,
     25_000n,
     50_000n,
     125_000n,
