@@ -224,24 +224,30 @@ export const create_transaction_execution = ({
       return false
     }
   }
+  /** The browser's one resend: the receipt, or what the node answered. Once per transaction: the memory
+   * record gives its bytes up before they are sent again. */
+  const send_once_more = async (
+    record: ExecutionPending
+  ): Promise<Readonly<{ receipt: Receipt | null; refused: unknown }>> => {
+    const { bytes: _bytes, signatures: _signatures, ...kept } = record
+    pending = kept
+    try {
+      return { receipt: await send_again(record), refused: undefined }
+    } catch (error) {
+      console.warn('[sdk] sent twice without a receipt; waiting for the digest', record.digest, error)
+      return { receipt: null, refused: error }
+    }
+  }
+  /** Why the node gave no receipt is the diagnosis: the last send's own error ends the final error. */
+  const last_send = (refused: unknown): string =>
+    refused === undefined ? '' : ` (last send: ${refused instanceof Error ? refused.message : String(refused)})`
   /** A browser holds the signed bytes in memory only, never in storage. While it has them it sends them once
    * more; without a receipt, or after a reload, it waits for the digest and blocks the next intent until it
    * is seen. A transaction still absent after its last valid epoch can never execute: its record is released. */
   const recover = async (record: ExecutionPending, refused?: unknown): Promise<Receipt | null> => {
     if (journal && record.bytes) return resend(record)
-    // Why the node gave no receipt is the diagnosis: the last send's own error rides as the cause.
-    let unsent = refused
-    if (record.bytes) {
-      // Once per transaction: the memory record gives its bytes up before they are sent again.
-      const { bytes: _bytes, signatures: _signatures, ...kept } = record
-      pending = kept
-      try {
-        return await send_again(record)
-      } catch (error) {
-        console.warn('[sdk] sent twice without a receipt; waiting for the digest', record.digest, error)
-        unsent = error
-      }
-    }
+    const again = record.bytes ? await send_once_more(record) : { receipt: null, refused }
+    if (again.receipt) return again.receipt
     const dead = await expired(record)
     const timeout = dead ? response_timeout_ms : recovery_timeout_ms
     try {
@@ -258,8 +264,8 @@ export const create_transaction_execution = ({
         return null
       }
       throw new Error(
-        `[sdk] transaction outcome unknown: ${record.digest}; check this transaction before trying again`,
-        { cause: unsent ?? cause }
+        `[sdk] transaction outcome unknown: ${record.digest}; check this transaction before trying again${last_send(again.refused)}`,
+        { cause }
       )
     }
   }

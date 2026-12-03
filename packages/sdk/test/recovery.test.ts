@@ -229,11 +229,8 @@ test('a browser sends the same signed bytes once more after a lost reply, from m
       () => new Error('the submission resolved'),
       (error: unknown) => error as Error
     )
-  // The node's own answer to the send is kept as the cause, so the report says why no receipt came.
-  expect([unknown.message.includes('outcome unknown'), (unknown.cause as Error).message]).toEqual([
-    true,
-    'response unavailable',
-  ])
+  // The node's own answer to the send is named in the error, so the report says why no receipt came.
+  expect(unknown.message).toMatch(/outcome unknown: .*\(last send: response unavailable\)$/)
   expect([sent.length, waits]).toEqual([2, [digest]])
   // Storage never holds the bytes or a signature, so a reloaded tab waits and does not send.
   expect(record.getItem('testnet:alice')).not.toMatch(/signature|bytes/)
