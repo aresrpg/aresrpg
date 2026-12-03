@@ -2231,6 +2231,7 @@ packs_page:
   all_relics: 'All relics in your portfolio'
   pulls: 'Recent pulls'
   pulls_empty: 'No pack has been opened yet.'
+  burned: '{percent}% of all KARES burned by card packs'
   my_cards: 'My cards'
   my_cards_empty: 'You have no cards yet.'
   sell_back: 'Sell back · {amount} KARES'

@@ -2222,6 +2222,7 @@ packs_page:
   all_relics: '投资组合中的全部圣物'
   pulls: '最近开包'
   pulls_empty: '还没有人开过卡包。'
+  burned: '卡包已销毁全部 KARES 的 {percent}%'
   my_cards: '我的卡牌'
   my_cards_empty: '你还没有卡牌。'
   sell_back: '卖回 · {amount} KARES'

@@ -12,6 +12,12 @@ const FIELDS = [
   'tournament_mist',
   'market_fee_mist',
   'market_fee_kares',
+  'pack_volume_kares',
+  'pack_fee_kares',
+  'pack_pot_in_kares',
+  'pack_payout_kares',
+  'pack_burned_kares',
+  'pack_cards',
 ] as const
 export type AnalyticsTotals = Readonly<Record<(typeof FIELDS)[number], string> & { checkpoint: number }>
 export const ZERO_TOTALS: AnalyticsTotals = Object.freeze({
@@ -25,6 +31,12 @@ export const ZERO_TOTALS: AnalyticsTotals = Object.freeze({
   tournament_mist: '0',
   market_fee_mist: '0',
   market_fee_kares: '0',
+  pack_volume_kares: '0',
+  pack_fee_kares: '0',
+  pack_pot_in_kares: '0',
+  pack_payout_kares: '0',
+  pack_burned_kares: '0',
+  pack_cards: '0',
 })
 
 const valid_decimal = (value: unknown, signed: boolean): boolean => {
@@ -41,6 +53,12 @@ export const parse_analytics_totals = (value: string | null): AnalyticsTotals =>
     tournament_mist: '0',
     market_fee_mist: '0',
     market_fee_kares: '0',
+    pack_volume_kares: '0',
+    pack_fee_kares: '0',
+    pack_pot_in_kares: '0',
+    pack_payout_kares: '0',
+    pack_burned_kares: '0',
+    pack_cards: '0',
     ...parsed,
   }
   if (

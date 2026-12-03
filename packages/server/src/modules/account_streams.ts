@@ -115,8 +115,9 @@ const rows_of = ({ graph, pubsub, address, signal, send, dispatch }: PlayerConte
         },
       ],
     }),
+    // A site tab buys card packs, so it reads the claims still waiting, as the game does.
     claims: row({
-      from: 'seated',
+      from: 'signed',
       role: 'snapshot',
       read: async () => ({ type: 'packet/claims', claims: await get_claims(graph, { address }) }),
       on: [

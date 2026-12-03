@@ -126,7 +126,9 @@ test('a signed socket loads what a site page reads, its sales and its paired bot
     for (const type of ['packet/inventory', 'packet/giftcards', 'packet/listings', 'packet/mastery'])
       expect(types_of(f.sent).indexOf(type)).toBeLessThan(ready)
     expect(types_of(f.sent)).toContain('packet/market_history')
-    for (const type of ['packet/claims', 'packet/fight_resolutions', 'packet/closable_fights', 'packet/trades'])
+    // A card pack bought on the site leaves a claim: a site tab must see the ones still waiting.
+    expect(types_of(f.sent)).toContain('packet/claims')
+    for (const type of ['packet/fight_resolutions', 'packet/closable_fights', 'packet/trades'])
       expect(types_of(f.sent)).not.toContain(type)
     // Money arriving: a sale of my listing always forwards, then listings and history are re-read.
     const listings = types_of(f.sent).filter((type) => type === 'packet/listings').length

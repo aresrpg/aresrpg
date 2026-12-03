@@ -58,7 +58,7 @@ pub enum Write {
     /// One complete checkpoint contribution to fixed-size numeric analytics.
     Numeric {
         ts_ms: u64,
-        totals: crate::analytics_totals::Totals,
+        totals: Box<crate::analytics_totals::Totals>,
     },
     /// Exact per-item daily totals, with replay identity stored in each bucket value.
     MarketPrices {
@@ -74,6 +74,8 @@ pub enum Write {
     },
     /// One successful game-package sender projected into every dashboard activity tier.
     Activity(ActivityFact),
+    /// One address that bought card packs, projected into the same tiers.
+    PackOpener(ActivityFact),
     /// One replay-safe live-character counter delta.
     Character(CharacterFact),
     /// A live-wire event (`PUBLISH channel payload`).
@@ -265,6 +267,8 @@ pub struct OwnedTx {
     /// What the treasury's coins gained in a transaction that touched the KARES fee pool: coin type
     /// and amount. Empty everywhere else.
     pub fee_income: Vec<(String, u64)>,
+    /// What the transaction did to a card pack house. `None` everywhere else.
+    pub pack: Option<crate::pack_house::PackFlow>,
 }
 
 fn addr32(bytes: &[u8]) -> [u8; 32] {
@@ -524,12 +528,41 @@ fn lift(
                         )
                     })
                     .unwrap_or_default(),
+                pack: crate::pack_house::flow(
+                    &tx.transaction.as_v1().sender,
+                    &tx.input_objects(&checkpoint.object_set).collect::<Vec<_>>(),
+                    &tx.output_objects(&checkpoint.object_set)
+                        .collect::<Vec<_>>(),
+                ),
                 inputs,
                 outputs,
                 deleted,
             }
         })
         .collect()
+}
+
+/// Add one address to a series' set in every activity tier, each with its own expiry.
+async fn mark_active(
+    conn: &mut redis::aio::MultiplexedConnection,
+    series: &str,
+    fact: &ActivityFact,
+) -> Result<()> {
+    let address = fact.address.hex();
+    for (tier, bucket, width, retention) in analytics::activity_buckets(fact.ts_ms) {
+        let key = analytics::series_key(series, tier, bucket);
+        let _: () = redis::cmd("SADD")
+            .arg(&key)
+            .arg(&address)
+            .query_async(conn)
+            .await?;
+        let _: () = redis::cmd("EXPIREAT")
+            .arg(key)
+            .arg(analytics::expiry_seconds(bucket, width, retention))
+            .query_async(conn)
+            .await?;
+    }
+    Ok(())
 }
 
 fn views<'a>(objs: &'a [OwnedObj]) -> Vec<ObjView<'a>> {
@@ -615,6 +648,8 @@ impl AresHandler {
         if let Some(market) = &self.market {
             wire.money.extend(market.deltas(txs));
         }
+        let (pack_money, pack_openers) = crate::pack_house::deltas(txs, &self.game_packages);
+        wire.money.extend(pack_money);
         // A transaction's outputs are its final state, while inputs only resolve unchanged
         // parents. Retired wrappers must never reassert pre-transaction custody.
         let mut cypher = vec![];
@@ -684,15 +719,20 @@ impl AresHandler {
                 .into_iter()
                 .map(|address| Write::Activity(ActivityFact { address, ts_ms })),
         );
+        writes.extend(
+            pack_openers
+                .into_iter()
+                .map(|address| Write::PackOpener(ActivityFact { address, ts_ms })),
+        );
         if transaction_count > 0 || transaction_gas_mist != 0 || !wire.money.is_empty() {
             writes.push(Write::Numeric {
                 ts_ms,
-                totals: crate::analytics_totals::checkpoint_totals(
+                totals: Box::new(crate::analytics_totals::checkpoint_totals(
                     ckpt,
                     transaction_count,
                     transaction_gas_mist,
                     &wire.money,
-                )?,
+                )?),
             });
         }
         writes.extend(
@@ -804,28 +844,17 @@ impl Handler for AresHandler {
                             .await?;
                     }
                     Write::Activity(fact) => {
-                        let address = fact.address.hex();
-                        let buckets = analytics::activity_buckets(fact.ts_ms);
-                        for (tier, bucket, width, retention) in buckets {
-                            let key = analytics::series_key("active", tier, bucket);
-                            let _: () = redis::cmd("SADD")
-                                .arg(&key)
-                                .arg(&address)
-                                .query_async(conn.connection())
-                                .await?;
-                            let _: () = redis::cmd("EXPIREAT")
-                                .arg(key)
-                                .arg(analytics::expiry_seconds(bucket, width, retention))
-                                .query_async(conn.connection())
-                                .await?;
-                        }
+                        mark_active(conn.connection(), "active", fact).await?;
                         let _: () = redis::cmd("ZADD")
                             .arg(analytics::ADDRESS_FIRST_SEEN_KEY)
                             .arg("NX")
                             .arg(fact.ts_ms)
-                            .arg(address)
+                            .arg(fact.address.hex())
                             .query_async(conn.connection())
                             .await?;
+                    }
+                    Write::PackOpener(fact) => {
+                        mark_active(conn.connection(), analytics::PACK_OPENERS, fact).await?;
                     }
                     Write::Character(fact) => {
                         let bucket = analytics::bucket_day(fact.ts_ms);

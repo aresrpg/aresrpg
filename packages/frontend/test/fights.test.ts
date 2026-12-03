@@ -115,6 +115,47 @@ test('loot claims collect in one batch once rolled, are tried once across reload
   expect(crushes).toHaveLength(2)
 })
 
+test('a collect refused before signing is tried again in silence, and waits for the player after three refusals', async () => {
+  const [rolled_template] = [...rolled_item_types()].find(([, type]) => type === 'wheat_barley')!
+  // 2026-12-02 mainnet: the node that resolved the claim had not seen the purchase yet.
+  const refusal = '[sdk] transaction resolution failed — NOT submitted: Object 0x0b55 not found'
+  const script = { refused: 0, calls: [] as string[] }
+  const wallet = fake_wallet({
+    character: {
+      claim_loot: async ({ claim_id }: { claim_id: string }) => {
+        script.calls.push(claim_id)
+        if (script.refused-- > 0) throw new Error(refusal)
+        return { digest: 'collected' }
+      },
+      claim_loot_batch: async () => Promise.reject(new Error('one claim only')),
+    },
+  })
+  const game = await start_surface(GAME_MODULES, {
+    seat: true,
+    account: { wallet, remembered: REMEMBERED },
+    storage: memory_storage({ last_wallet: REMEMBERED }),
+  })
+  running.push(game)
+  await sign_in(game)
+  const open = (id: string) =>
+    game.dispatch({ type: 'inventory/boxes_opened', claims: [{ id, kind: 'box', rolled_template, amount: 1 }] })
+  script.refused = 2
+  open('0xlagging')
+  await settle(8)
+  expect(script.calls).toEqual(['0xlagging', '0xlagging', '0xlagging'])
+  expect([game.state().session.claims, game.state().claim_failures]).toEqual([[], []])
+  // A claim the node keeps refusing stops after three tries and is left to an explicit Collect.
+  script.refused = 9
+  open('0xbroken')
+  await settle(8)
+  expect(script.calls.filter((id) => id === '0xbroken')).toHaveLength(3)
+  expect(game.state().claim_failures).toEqual(['0xbroken'])
+  script.refused = 0
+  game.dispatch({ type: 'claims/redeem', claim_id: '0xbroken' } as never)
+  await settle(8)
+  expect(game.state().session.claims).toEqual([])
+})
+
 /** A draw of six played to its end, the first fighter winning every match it plays. */
 const play_bracket = (seed: bigint) => {
   const step = (matches: ReturnType<typeof practice_bracket>): ReturnType<typeof practice_bracket> => {

@@ -2225,6 +2225,7 @@ packs_page:
   all_relics: 'ポートフォリオの全レリック'
   pulls: '最近の開封'
   pulls_empty: 'まだパックは開けられていません。'
+  burned: 'カードパックで全KARESの{percent}%をバーン'
   my_cards: 'マイカード'
   my_cards_empty: 'まだカードがありません。'
   sell_back: '売り戻す · {amount} KARES'

@@ -157,7 +157,13 @@ const pulls = { count: 0 }
 const opened: { rows: readonly object[] } = { rows: [] }
 const push_pulls = (): void => {
   const { observation } = read_app_state().marketplace
-  if (observation?.kind === 'openings') packet({ type: 'packet/box_openings', observation, openings: opened.rows })
+  if (observation?.kind === 'openings')
+    packet({
+      type: 'packet/box_openings',
+      observation,
+      openings: opened.rows,
+      burned_kares: String(BigInt(opened.rows.length) * 1_000n * KARES),
+    })
 }
 const pulled = (tier: string, card: string, opener: string, at: number) => ({
   id: `${at}:0:0`,

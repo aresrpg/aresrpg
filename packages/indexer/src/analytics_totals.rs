@@ -53,6 +53,18 @@ pub struct Totals {
     pub market_fee_mist: u128,
     #[serde(default, with = "decimal")]
     pub market_fee_kares: u128,
+    #[serde(default, with = "decimal")]
+    pub pack_volume_kares: u128,
+    #[serde(default, with = "decimal")]
+    pub pack_fee_kares: u128,
+    #[serde(default, with = "decimal")]
+    pub pack_pot_in_kares: u128,
+    #[serde(default, with = "decimal")]
+    pub pack_payout_kares: u128,
+    #[serde(default, with = "decimal")]
+    pub pack_burned_kares: u128,
+    #[serde(default, with = "decimal")]
+    pub pack_cards: u128,
 }
 
 pub fn checkpoint_totals(
@@ -96,6 +108,30 @@ pub fn checkpoint_totals(
             .market_fee_kares
             .checked_add(delta.market_fee_kares.into())
             .context("market fee overflow")?;
+        totals.pack_volume_kares = totals
+            .pack_volume_kares
+            .checked_add(delta.pack_volume_kares.into())
+            .context("card pack total overflow")?;
+        totals.pack_fee_kares = totals
+            .pack_fee_kares
+            .checked_add(delta.pack_fee_kares.into())
+            .context("card pack total overflow")?;
+        totals.pack_pot_in_kares = totals
+            .pack_pot_in_kares
+            .checked_add(delta.pack_pot_in_kares.into())
+            .context("card pack total overflow")?;
+        totals.pack_payout_kares = totals
+            .pack_payout_kares
+            .checked_add(delta.pack_payout_kares.into())
+            .context("card pack total overflow")?;
+        totals.pack_burned_kares = totals
+            .pack_burned_kares
+            .checked_add(delta.pack_burned_kares.into())
+            .context("card pack total overflow")?;
+        totals.pack_cards = totals
+            .pack_cards
+            .checked_add(delta.pack_cards.into())
+            .context("card pack total overflow")?;
     }
     Ok(totals)
 }
@@ -149,6 +185,30 @@ fn combine(previous: &Totals, delta: &Totals) -> Result<Totals> {
             .market_fee_kares
             .checked_add(delta.market_fee_kares)
             .context("market fee overflow")?,
+        pack_volume_kares: previous
+            .pack_volume_kares
+            .checked_add(delta.pack_volume_kares)
+            .context("card pack total overflow")?,
+        pack_fee_kares: previous
+            .pack_fee_kares
+            .checked_add(delta.pack_fee_kares)
+            .context("card pack total overflow")?,
+        pack_pot_in_kares: previous
+            .pack_pot_in_kares
+            .checked_add(delta.pack_pot_in_kares)
+            .context("card pack total overflow")?,
+        pack_payout_kares: previous
+            .pack_payout_kares
+            .checked_add(delta.pack_payout_kares)
+            .context("card pack total overflow")?,
+        pack_burned_kares: previous
+            .pack_burned_kares
+            .checked_add(delta.pack_burned_kares)
+            .context("card pack total overflow")?,
+        pack_cards: previous
+            .pack_cards
+            .checked_add(delta.pack_cards)
+            .context("card pack total overflow")?,
     })
 }
 

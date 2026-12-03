@@ -32,9 +32,15 @@ const IMAGE_PATHS: readonly (readonly [string, string])[] = [
 const load_image = async (key: string, path: string): Promise<readonly [string, HTMLImageElement] | null> => {
   try {
     const image = new Image()
+    // The load event is the wait: `decode()` of an image outside the document can stay pending on a phone,
+    // and one pending sprite would keep the whole stage from starting.
+    const loaded = new Promise<void>((resolve, reject) => {
+      image.addEventListener('load', () => resolve(), { once: true })
+      image.addEventListener('error', () => reject(new Error(`pack sprite ${path} did not load`)), { once: true })
+    })
     // eslint-disable-next-line functional/immutable-data -- This loader owns the newly created browser image.
     image.src = sprite_url(path)
-    await image.decode()
+    await loaded
     return [key, image]
   } catch (error: unknown) {
     // The stage draws without a missing sprite; the cause stays in diagnostics.

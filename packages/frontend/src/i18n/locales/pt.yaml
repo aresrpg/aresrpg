@@ -2219,6 +2219,7 @@ packs_page:
   all_relics: 'Todas as suas relíquias no portfólio'
   pulls: 'Aberturas recentes'
   pulls_empty: 'Nenhum pacote foi aberto ainda.'
+  burned: '{percent}% de todos os KARES queimados pelos pacotes de cartas'
   my_cards: 'Minhas cartas'
   my_cards_empty: 'Você ainda não tem cartas.'
   sell_back: 'Vender de volta · {amount} KARES'

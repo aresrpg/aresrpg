@@ -51,7 +51,7 @@ const BoxGrid = ({
   phase: BoxPhase
   rolled: readonly BoxResult[] | null
   text: CopyText
-  worth?: (item_type: string) => string | null
+  worth?: (item_type: string) => Readonly<{ caption: string; value: string }> | null
 }>) => (
   <div className="boxreveal__grid" data-single={count === 1 ? '' : undefined}>
     {Array.from({ length: count }, (_, index) => (
@@ -114,7 +114,7 @@ export const BoxReveal = ({
   /** A drawn opening in place of the charge and the carousel. It calls `done` when its reward has landed. */
   act?: (rolled: readonly BoxResult[] | null, done: () => void) => ReactNode
   /** What each reward is worth, shown under its name in place of its amount. */
-  worth?: (item_type: string) => string | null
+  worth?: (item_type: string) => Readonly<{ caption: string; value: string }> | null
 }>) => {
   const t = copy_text(copy.characters_page)
   const wallet = useAppStore(({ session }) => session.wallet)

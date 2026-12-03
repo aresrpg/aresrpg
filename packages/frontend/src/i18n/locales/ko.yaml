@@ -2222,6 +2222,7 @@ packs_page:
   all_relics: '포트폴리오의 모든 유물'
   pulls: '최근 개봉'
   pulls_empty: '아직 열린 팩이 없습니다.'
+  burned: '카드 팩으로 전체 KARES의 {percent}% 소각'
   my_cards: '내 카드'
   my_cards_empty: '아직 카드가 없습니다.'
   sell_back: '되팔기 · {amount} KARES'

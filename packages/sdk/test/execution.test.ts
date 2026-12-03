@@ -27,6 +27,7 @@ import {
   pre_submission_version_race,
   transaction_failure_kind,
 } from '../src/transaction_error.ts'
+import { transaction_expiry } from '../src/transaction_execution.ts'
 import { create_wallet_binding } from '../src/wallet_standard.ts'
 
 import {
@@ -116,6 +117,8 @@ test('a refused simulation never signs, submits or reports, whichever branch car
     await racing.execute(raise_stat(racing))
     script.failures = 1
     await racing.execute(raise_stat(racing))
+    // A first write knows no epoch and has no end; the next one ends one epoch after its predecessor's receipt.
+    expect(behind.calls.submitted.map(transaction_expiry)).toEqual([undefined, 2])
     expect(behind.calls.executions).toBe(2)
     // A node that stays behind is still one honest refusal.
     script.failures = 2

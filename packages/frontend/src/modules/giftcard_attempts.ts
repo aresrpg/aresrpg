@@ -24,6 +24,15 @@ export const create_claim_attempts = (
         return true
       }
     },
+    /** The attempt provably sent nothing: the automatic gate opens again for it. */
+    forget: (address: string, giftcard: string): void => {
+      try {
+        available?.removeItem(key(address, giftcard))
+      } catch (error) {
+        available = null
+        console.error('Claim attempt could not be released; automatic redemption is disabled.', error)
+      }
+    },
     remember: (address: string, giftcard: string): boolean => {
       if (!available) return false
       try {

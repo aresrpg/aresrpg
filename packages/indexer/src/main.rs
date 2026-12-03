@@ -26,6 +26,7 @@ mod market_volume;
 mod notification_events;
 mod notification_loot;
 mod ownership;
+mod pack_house;
 mod personal_kiosk;
 mod pipeline;
 mod publish;

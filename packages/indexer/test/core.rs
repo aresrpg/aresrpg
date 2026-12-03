@@ -127,6 +127,7 @@ pub fn tx() -> OwnedTx {
         outputs: vec![],
         deleted: vec![],
         fee_income: vec![],
+        pack: None,
     }
 }
 
@@ -214,7 +215,7 @@ pub fn sales(writes: &[Write]) -> Vec<(String, String)> {
 
 pub fn totals(writes: &[Write]) -> Option<crate::analytics_totals::Totals> {
     writes.iter().find_map(|write| match write {
-        Write::Numeric { totals, .. } => Some(totals.clone()),
+        Write::Numeric { totals, .. } => Some((**totals).clone()),
         _ => None,
     })
 }

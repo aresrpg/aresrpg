@@ -66,6 +66,8 @@ export type Receipt = {
   Transaction?: {
     digest?: string
     checkpoint?: string | null
+    /** The epoch the transaction executed in. */
+    epoch?: string | null
     effects?: Effects
     objectTypes?: Record<string, string>
     events?: unknown
@@ -73,6 +75,7 @@ export type Receipt = {
   FailedTransaction?: {
     digest?: string
     checkpoint?: string | null
+    epoch?: string | null
     effects?: Effects
     objectTypes?: Record<string, string>
     events?: unknown

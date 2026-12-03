@@ -90,6 +90,9 @@ export interface SuiTransport {
 
 /** Upstream GraphQL and gRPC clients expose the same Core methods through distinct nominal types.
  * Keep that compatibility assertion at this one boundary so callers stay structurally checked. */
+/** How long the epoch of a receipt is trusted to end a later transaction: far less than one epoch. */
+const EPOCH_TRUST_MS = 60 * 60 * 1_000
+
 export const sui_transport = (client: SuiGraphQLClient | SuiGrpcClient): SuiTransport =>
   client as unknown as SuiTransport
 
@@ -334,6 +337,18 @@ export function SDK({
     return error ?? JSON.stringify('unknown')
   }
 
+  const current_epoch = async (): Promise<number> =>
+    Number((await sui_client.core.getCurrentSystemState()).systemState.epoch)
+  // The epoch of this lane's last receipt. For an hour it is at most one epoch old, which the margin of one
+  // epoch in the expiry covers; an older reading is not trusted.
+  let seen_epoch: Readonly<{ epoch: number; at_ms: number }> | null = null
+  const fresh_epoch = (): number | null =>
+    seen_epoch && Date.now() - seen_epoch.at_ms < EPOCH_TRUST_MS ? seen_epoch.epoch : null
+  const remember_epoch = (receipt: Receipt): void => {
+    const epoch = Number((receipt?.Transaction ?? receipt?.FailedTransaction)?.epoch ?? Number.NaN)
+    if (Number.isSafeInteger(epoch)) seen_epoch = { epoch, at_ms: Date.now() }
+  }
+
   // The resolver selects gas and simulates before signing; never pin gas from a prior receipt.
   // Executed failures never retry. Variable-cost actions opt into the resolver's estimated budget.
   const prepare_transaction = async (
@@ -346,6 +361,13 @@ export function SDK({
     try {
       // Nothing is signed or sent yet: a node that never answers ends here, and the caller may try again.
       await bounded_request(() => tx.build({ client: sui_client as never }), RESPONSE_TIMEOUT_MS)
+      // A transaction gets an end, unless the resolver already gave it one: if it never executes, it stops
+      // being a possibility and its lane is released instead of blocked for good. The epoch comes from this
+      // lane's own receipts, so a write stays one round; without a fresh one the transaction has no end.
+      const { expiration } = tx.getData()
+      const last_epoch = fresh_epoch()
+      if ((!expiration || expiration.$kind === 'None') && last_epoch !== null)
+        tx.setExpiration({ Epoch: last_epoch + 1 })
     } catch (error) {
       throw transaction_resolution_error(error)
     }
@@ -362,6 +384,7 @@ export function SDK({
     storage: transaction_storage,
     lock: transaction_lock,
     journal: transaction_journal,
+    current_epoch,
     on_receipt: (receipt, gas_scope, gas_payer = sender ?? undefined) => {
       log_transaction_receipt(receipt)
       if (gas_payer === sender) {
@@ -370,6 +393,7 @@ export function SDK({
       }
       if (sender) balance.invalidate(sender)
       absorb_receipt(cache, receipt)
+      remember_epoch(receipt)
       remember_created_kiosk(receipt)
       const execution: TransactionExecution = {
         digest: receipt_digest(receipt),

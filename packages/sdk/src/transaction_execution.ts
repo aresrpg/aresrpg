@@ -8,7 +8,12 @@ import { receipt_digest, type Receipt } from './cache.ts'
 
 export type ReceiptOptions = Readonly<{ include?: object; gas_scope?: string; gas_payer?: string }>
 export type PendingTransaction = ReceiptOptions &
-  Readonly<{ digest: string; phase: 'submitted' | 'visible' | 'recovered' }>
+  Readonly<{
+    digest: string
+    phase: 'submitted' | 'visible' | 'recovered'
+    /** The last epoch the signed transaction may execute in. Past it, an absent transaction is dead. */
+    expires_epoch?: number
+  }>
 type ExecutionPending = PendingTransaction & Readonly<{ bytes?: Uint8Array; signatures?: readonly string[] }>
 /** A signed transaction on its way to the chain: its exact bytes and signatures. */
 export type SentTransaction = ReceiptOptions &
@@ -95,6 +100,19 @@ export const bounded_request = async <T>(
   }
 }
 
+/** The last epoch these signed bytes may execute in; undefined when they name none. */
+export const transaction_expiry = (raw: Uint8Array): number | undefined => {
+  try {
+    const { expiration } = TransactionDataBuilder.fromBytes(raw)
+    const epoch = expiration?.Epoch ?? expiration?.ValidDuring?.maxEpoch
+    const last = Number(epoch)
+    return epoch !== undefined && epoch !== null && Number.isSafeInteger(last) ? last : undefined
+    // eslint-disable-next-line no-silent-failures/no-swallowed-failure -- Bytes this builder cannot read name no expiry: the answer is the data, and the lane then keeps its record as before.
+  } catch {
+    return undefined
+  }
+}
+
 const decode_pending = (source: string): PendingTransaction => {
   const value = JSON.parse(source) as PendingTransaction
   if (
@@ -102,7 +120,8 @@ const decode_pending = (source: string): PendingTransaction => {
     typeof value.digest !== 'string' ||
     !isValidTransactionDigest(value.digest) ||
     value.phase !== 'submitted' ||
-    (value.include !== undefined && (value.include === null || typeof value.include !== 'object'))
+    (value.include !== undefined && (value.include === null || typeof value.include !== 'object')) ||
+    (value.expires_epoch !== undefined && !Number.isSafeInteger(value.expires_epoch))
   )
     throw new Error('[sdk] invalid pending transaction record; refusing to submit')
   if (!(['gas_scope', 'gas_payer'] as const).every((key) => value[key] === undefined || typeof value[key] === 'string'))
@@ -134,6 +153,7 @@ export const create_transaction_execution = ({
   journal,
   response_timeout_ms = RESPONSE_TIMEOUT_MS,
   recovery_timeout_ms = 60_000,
+  current_epoch,
 }: Readonly<{
   core: ExecutionCore
   key: string
@@ -143,6 +163,8 @@ export const create_transaction_execution = ({
   on_receipt: (receipt: Receipt, gas_scope?: string, gas_payer?: string) => void
   response_timeout_ms?: number
   recovery_timeout_ms?: number
+  /** The chain's epoch now. With it, an unknown outcome ends when its transaction can no longer execute. */
+  current_epoch?: () => Promise<number>
 }>) => {
   let pending: ExecutionPending | null = null
   let journal_loaded = !journal
@@ -165,23 +187,26 @@ export const create_transaction_execution = ({
     else if (pending?.phase === 'submitted') pending = null
     return pending
   }
-  /** A host's lost reply. One digest runs at most once, so the same signed bytes are sent once more: the
-   * chain runs them now or returns what it already ran. A second send without a receipt ends the wait:
-   * the host is told and reads its state again. A rebuilt transaction is never sent here. */
-  const resend = async (record: ExecutionPending): Promise<Receipt | null> => {
+  /** One digest runs at most once, so the same signed bytes may be sent once more after a lost reply: the
+   * chain runs them now or returns what it already ran. A rebuilt transaction is never sent here. */
+  const send_again = async (record: ExecutionPending): Promise<Receipt> => {
     const { bytes, signatures = [] } = record
+    const receipt = await bounded_request(
+      (signal) =>
+        core.executeTransaction({
+          transaction: bytes!,
+          signatures: [...signatures],
+          include: record.include,
+          signal,
+        }),
+      response_timeout_ms
+    )
+    return verify_receipt(receipt, record)
+  }
+  /** A host's second send without a receipt ends the wait: the host is told and reads its state again. */
+  const resend = async (record: ExecutionPending): Promise<Receipt | null> => {
     try {
-      const receipt = await bounded_request(
-        (signal) =>
-          core.executeTransaction({
-            transaction: bytes!,
-            signatures: [...signatures],
-            include: record.include,
-            signal,
-          }),
-        response_timeout_ms
-      )
-      return verify_receipt(receipt, record)
+      return await send_again(record)
     } catch (error) {
       console.warn('[sdk] sent twice without a receipt; released', record.digest, error)
       await journal!.released(record)
@@ -189,25 +214,52 @@ export const create_transaction_execution = ({
       return null
     }
   }
-  /** A browser keeps no signed bytes: it waits for the digest and blocks the next intent until it is seen. */
-  const recover = async (record: ExecutionPending): Promise<Receipt | null> => {
+  /** Whether the chain is past the last epoch the transaction could execute in. An unreadable epoch proves nothing. */
+  const expired = async ({ expires_epoch }: ExecutionPending): Promise<boolean> => {
+    if (expires_epoch === undefined || !current_epoch) return false
+    try {
+      return (await current_epoch()) > expires_epoch
+    } catch (error) {
+      console.warn('[sdk] the epoch could not be read; the record is kept', error)
+      return false
+    }
+  }
+  /** A browser holds the signed bytes in memory only, never in storage. While it has them it sends them once
+   * more; without a receipt, or after a reload, it waits for the digest and blocks the next intent until it
+   * is seen. A transaction still absent after its last valid epoch can never execute: its record is released. */
+  const recover = async (record: ExecutionPending, refused?: unknown): Promise<Receipt | null> => {
     if (journal && record.bytes) return resend(record)
+    // Why the node gave no receipt is the diagnosis: the last send's own error rides as the cause.
+    let unsent = refused
+    if (record.bytes) {
+      // Once per transaction: the memory record gives its bytes up before they are sent again.
+      const { bytes: _bytes, signatures: _signatures, ...kept } = record
+      pending = kept
+      try {
+        return await send_again(record)
+      } catch (error) {
+        console.warn('[sdk] sent twice without a receipt; waiting for the digest', record.digest, error)
+        unsent = error
+      }
+    }
+    const dead = await expired(record)
+    const timeout = dead ? response_timeout_ms : recovery_timeout_ms
     try {
       const receipt = await bounded_request(
-        (signal) =>
-          core.waitForTransaction({
-            digest: record.digest,
-            include: record.include,
-            signal,
-            timeout: recovery_timeout_ms,
-          }),
-        recovery_timeout_ms
+        (signal) => core.waitForTransaction({ digest: record.digest, include: record.include, signal, timeout }),
+        timeout
       )
       return verify_receipt(receipt, record)
     } catch (cause) {
+      if (dead) {
+        console.warn('[sdk] transaction expired without executing; released', record.digest)
+        storage?.removeItem(storage_key)
+        pending = null
+        return null
+      }
       throw new Error(
         `[sdk] transaction outcome unknown: ${record.digest}; check this transaction before trying again`,
-        { cause }
+        { cause: unsent ?? cause }
       )
     }
   }
@@ -225,7 +277,8 @@ export const create_transaction_execution = ({
   ): Promise<Receipt> => {
     // Storage failure is a pre-submission refusal, never a reason to send without recovery evidence.
     storage?.setItem(storage_key, JSON.stringify(record))
-    const retained: ExecutionPending = journal ? { ...record, bytes: raw.slice(), signatures } : record
+    // The bytes stay in this memory for the one resend; what is written to storage above never holds them.
+    const retained: ExecutionPending = { ...record, bytes: raw.slice(), signatures }
     pending = retained
     const receipt = await bounded_request(
       (signal) =>
@@ -235,7 +288,7 @@ export const create_transaction_execution = ({
       .then((receipt) => verify_receipt(receipt, record))
       .catch((error: unknown) => {
         console.warn('[sdk] submission response unavailable; recovering transaction', record.digest, error)
-        return recover(retained)
+        return recover(retained, error)
       })
     if (!receipt) throw new Error(`[sdk] transaction ended without a receipt: ${record.digest}`)
     await accept(receipt, record)
@@ -246,6 +299,8 @@ export const create_transaction_execution = ({
     if (!record || record.phase !== 'submitted') return false
     const receipt = await recover(record)
     if (receipt) await accept(receipt, record)
+    // An expired transaction left nothing behind: the lane is simply free again.
+    else if (!journal) return false
     // A host with a journal reads its own state again; a browser is told to refresh before its next intent.
     pending = journal ? null : { digest: record.digest, phase: 'recovered' }
     return true
@@ -272,7 +327,7 @@ export const create_transaction_execution = ({
           `[sdk] previous transaction recovered: ${record.digest}; refresh your game state before trying again`
         )
       if (record.phase === 'submitted') {
-        await recover_pending()
+        if (!(await recover_pending())) return false
         // The original caller is gone. Invalidate this session's queued work until fresh state is loaded.
         throw new Error(
           `[sdk] previous transaction recovered: ${record.digest}; refresh your game state before trying again`
@@ -305,6 +360,7 @@ export const create_transaction_execution = ({
         ...options,
         digest: TransactionDataBuilder.getDigestFromBytes(raw),
         phase: 'submitted',
+        expires_epoch: transaction_expiry(raw),
         include: { ...options.include, effects: true, events: true },
       }
       const { phase: _phase, ...sent } = record

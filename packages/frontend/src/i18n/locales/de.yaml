@@ -2227,6 +2227,7 @@ packs_page:
   all_relics: 'Alle Relikte in deinem Portfolio'
   pulls: 'Letzte Züge'
   pulls_empty: 'Es wurde noch kein Pack geöffnet.'
+  burned: '{percent} % aller KARES durch Kartenpacks verbrannt'
   my_cards: 'Meine Karten'
   my_cards_empty: 'Du hast noch keine Karten.'
   sell_back: 'Zurückverkaufen · {amount} KARES'

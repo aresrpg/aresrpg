@@ -2228,6 +2228,7 @@ packs_page:
   all_relics: 'Toutes vos reliques dans le portfolio'
   pulls: 'Derniers tirages'
   pulls_empty: 'Aucun paquet n’a encore été ouvert.'
+  burned: '{percent} % de tous les KARES brûlés par les paquets de cartes'
   my_cards: 'Mes cartes'
   my_cards_empty: 'Vous n’avez pas encore de carte.'
   sell_back: 'Revendre · {amount} KARES'

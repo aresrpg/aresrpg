@@ -2,15 +2,19 @@
 // © 2026 Sceat — All rights reserved. See LICENSE.
 // Claims get one durable automatic attempt. Explicit inventory recovery uses the same SDK
 // entrypoint, including its persisted uncertainty barrier. Markers are intent, never entitlement.
+// An attempt the SDK refused before signing sent nothing: it is not the one attempt. The claimer
+// stays silent and tries it again, a few times per page; then the claim waits for an explicit Collect.
 
 import type { ClaimRow } from '@aresrpg/protocol'
 import { LOOT_BOX_BATCH_LIMIT } from '@aresrpg/sdk/character'
+import { pre_submission_failure } from '@aresrpg/sdk/transaction-error'
 
 import { items } from '../content/items.ts'
 import { rolled_item_types } from '../content/item_templates.ts'
 import { env } from '../env.ts'
 import { crush_results, is_rune, projected_crush_items, type PendingCrushResult } from '../crush_result.ts'
 import { browser_auth_storage } from '../auth_storage.ts'
+import { report_error } from '../reporting.ts'
 import { toast } from '../toast.ts'
 import type { SiteModule } from '../store.ts'
 import { encumbered_asset_ids, stack_merge_target } from '../inventory_stacks.ts'
@@ -25,14 +29,21 @@ export type ClaimsInput =
  *  names the CLAIM, never its contents: what it rolled is the PROJECTION's to tell, and it
  *  arrives on the streamed row. Settling before then threw "not in the authored catalog" — a
  *  lie, the catalog was fine — and left the reveal spinning on Collecting… forever. */
+/** How many refused automatic attempts one claim gets per page before it waits for the player. */
+const AUTOMATIC_REFUSALS = 3
+
 export const claim_is_settleable = (claim: Readonly<ClaimRow>): boolean =>
   claim.kind !== 'box' || !!claim.rolled_template
 
 const observe: NonNullable<SiteModule['observe']> = ({ events, dispatch, get_state, signal }) => {
   const attempts = create_claim_attempts(browser_auth_storage(), env.network, 'claim')
   const pending_crush_results = new Map<string, PendingCrushResult>()
+  const refusals = new Map<string, number>()
   let active_claim_id: string | null = null
   let lifetime = 0
+  /** Whether the silent claimer may still try this claim by itself. */
+  const untried = (address: string, id: string): boolean =>
+    !attempts.has(address, id) && (refusals.get(id) ?? 0) < AUTOMATIC_REFUSALS
 
   // A settled crush waits here for its runes to show; the claim slot is already free.
   const publish_ready_crush_results = (): void => {
@@ -95,8 +106,7 @@ const observe: NonNullable<SiteModule['observe']> = ({ events, dispatch, get_sta
       claim.kind === 'box'
         ? session.claims
             .filter(
-              (row) =>
-                row.kind === 'box' && claim_is_settleable(row) && (!automatic || !attempts.has(wallet.address, row.id))
+              (row) => row.kind === 'box' && claim_is_settleable(row) && (!automatic || untried(wallet.address, row.id))
             )
             .slice(0, LOOT_BOX_BATCH_LIMIT)
         : [claim]
@@ -120,9 +130,19 @@ const observe: NonNullable<SiteModule['observe']> = ({ events, dispatch, get_sta
           return
         }
         if (claim.kind === 'crush') crush_results.fail(error)
+        // Refused before signing: nothing was sent, so the durable marker is released and the sweep
+        // below may try again. The claimer's own retries stay silent; the cause still reaches diagnostics.
+        const refused = pre_submission_failure(error)
+        if (refused)
+          batch.forEach(({ id }) => {
+            attempts.forget(wallet.address, id)
+            refusals.set(id, (refusals.get(id) ?? 0) + 1)
+          })
+        if (active_claim_id === claim.id) active_claim_id = null
+        if (automatic && refused && batch.some(({ id }) => untried(wallet.address, id)))
+          return report_error(error, { area: 'claims', retried: true })
         dispatch({ type: 'claims/failed', claim_ids: batch.map(({ id }) => id) })
         toast.add(error)
-        if (active_claim_id === claim.id) active_claim_id = null
       })
       .finally(() => {
         if (current()) sweep()
@@ -133,12 +153,12 @@ const observe: NonNullable<SiteModule['observe']> = ({ events, dispatch, get_sta
     const { session } = get_state()
     if (!session.wallet || signal.aborted || session.link_status !== 'ready' || active_claim_id) return
     const { address } = session.wallet
-    const claim = session.claims.find(
-      (candidate) => claim_is_settleable(candidate) && !attempts.has(address, candidate.id)
-    )
+    const claim = session.claims.find((candidate) => claim_is_settleable(candidate) && untried(address, candidate.id))
     if (claim) redeem(claim, true)
     else {
-      const failed = session.claims.filter(({ id }) => attempts.has(address, id)).map(({ id }) => id)
+      const failed = session.claims
+        .filter((candidate) => claim_is_settleable(candidate) && !untried(address, candidate.id))
+        .map(({ id }) => id)
       if (failed.length) dispatch({ type: 'claims/failed', claim_ids: failed })
     }
   }
@@ -151,6 +171,7 @@ const observe: NonNullable<SiteModule['observe']> = ({ events, dispatch, get_sta
   events.on('STATE_UPDATED', (state, previous) => {
     if (state.session.wallet !== previous.session.wallet) {
       lifetime++
+      refusals.clear()
       active_claim_id = null
       pending_crush_results.clear()
     }

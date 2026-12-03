@@ -98,9 +98,6 @@ export const price_of = (prices: ReadonlyMap<string, bigint>, item_type: string)
   return (template ? prices.get(template) : undefined) || null
 }
 
-/** How many of the latest pulls the section lists. */
-export const PULLS_SHOWN = 10
-
 /** Whether the deployment's pins record a pack house. */
 export const house_pinned = (): boolean =>
   !!(resolve_pins(env.network) as Readonly<{ kares_pack_house?: unknown }>).kares_pack_house

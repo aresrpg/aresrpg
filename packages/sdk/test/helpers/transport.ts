@@ -233,6 +233,8 @@ export const fake_client = ({
           $kind: 'Transaction',
           Transaction: {
             digest: 'EXEC',
+            // The fake chain stays in epoch 1, as `getCurrentSystemState` says.
+            epoch: '1',
             events,
             effects: {
               status: execution_ok

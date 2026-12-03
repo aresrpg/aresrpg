@@ -18,7 +18,7 @@ import {
   create_watcher,
   type BusRedis,
 } from '../src/pubsub_bus.ts'
-import { get_admin_overview_section } from '../src/reads/get_admin_overview.ts'
+import { get_admin_overview_section, get_pack_burned, get_pack_statistics } from '../src/reads/get_admin_overview.ts'
 import { parse_analytics_totals, ZERO_TOTALS } from '../src/reads/get_analytics_totals.ts'
 import { rank_member } from '../src/reads/get_leaderboard.ts'
 import { get_box_openings } from '../src/reads/get_box_openings.ts'
@@ -403,6 +403,62 @@ test('admin analytics keep large signed values exactly, default only the missing
     on_lost: () => {},
   })
   await expect(uninitialized.analytics_totals(['analytics:totals:all'])).rejects.toThrow('not initialized')
+})
+
+test('card pack statistics sum each window, count an address once and derive nothing they were not given', async () => {
+  const now_ms = Date.UTC(2026, 11, 3, 12)
+  const day = 24 * 60 * 60 * 1_000
+  const bought = {
+    ...ZERO_TOTALS,
+    pack_cards: '2',
+    pack_volume_kares: '200000',
+    pack_fee_kares: '2000',
+    pack_pot_in_kares: '196000',
+    pack_burned_kares: '2000',
+    pack_payout_kares: '80000',
+  }
+  const today = Math.floor(now_ms / day) * day
+  const quarter = Math.floor(now_ms / 900_000) * 900_000
+  const rows: Record<string, typeof bought> = {
+    'analytics:totals:all': { ...bought, pack_cards: '9', pack_burned_kares: '9000' },
+    [`analytics:totals:15m:${quarter}`]: bought,
+    [`analytics:totals:day:${today}`]: bought,
+    [`analytics:totals:day:${today - 3 * day}`]: bought,
+    // Outside both windows.
+    [`analytics:totals:day:${today - 40 * day}`]: bought,
+  }
+  const sets: Record<string, readonly string[]> = {
+    [`analytics:pack_openers:15m:${quarter}`]: ['0xa'],
+    [`analytics:pack_openers:15m:${quarter - 900_000}`]: ['0xa', '0xb'],
+    [`analytics:pack_openers:day:${today}`]: ['0xa', '0xb'],
+    [`analytics:pack_openers:day:${today - 3 * day}`]: ['0xb', '0xc'],
+  }
+  const bus = {
+    analytics_totals: async (keys: readonly string[]) => keys.map((key) => rows[key] ?? ZERO_TOTALS),
+    analytics_sets: async (keys: readonly string[]) => keys.map((key) => sets[key] ?? []),
+  }
+  const packs = await get_pack_statistics(bus, now_ms)
+  expect(packs.last_24h).toEqual({
+    cards: 2,
+    volume_kares: '200000',
+    fee_kares: '2000',
+    pot_in_kares: '196000',
+    payout_kares: '80000',
+    burned_kares: '2000',
+    openers: 2,
+  })
+  expect(packs.last_30d).toMatchObject({ cards: 4, volume_kares: '400000', payout_kares: '160000', openers: 3 })
+  expect(packs.all_time).toMatchObject({ cards: 9, burned_kares: '9000' })
+  expect(await get_pack_burned(bus)).toBe('9000')
+  // A network that never sold a pack reads as zero, not as a failure.
+  const empty = await get_pack_statistics(
+    {
+      analytics_totals: async (keys) => keys.map(() => ZERO_TOTALS),
+      analytics_sets: async (keys) => keys.map(() => []),
+    },
+    now_ms
+  )
+  expect([empty.last_30d.cards, empty.last_30d.openers, empty.all_time.volume_kares]).toEqual([0, 0, '0'])
 })
 
 test('market history keeps seller rows and exact 30-day revenue, and a corrupt retained row fails loudly', async () => {

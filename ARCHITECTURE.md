@@ -186,16 +186,19 @@ strips URL queries and fragments. Analytics failures never block play.
 ## Chain write law
 
 The frontend never imports `@mysten/*`. It asks the SDK to compose a transaction from resolved objects. The SDK
-simulates the exact unsigned bytes once through the Sui Core resolver, signs once, submits once and folds the
+simulates the exact unsigned bytes once through the Sui Core resolver, signs once, submits and folds the
 certified receipt. The resolver chooses gas; the SDK never names a gas coin. `GAS_BUDGET_MIST` is 0.05 SUI
 (`packages/sdk/src/gas_budget.ts`).
 
 The SDK runs one execution lane per network and account (`packages/sdk/src/transaction_execution.ts`). Each pass
 (record check, gas and object resolution, signing, submission, recovery, receipt) runs inside one exclusive lock named
 by the lane's storage key: Web Locks across the browser's tabs, else an in-memory FIFO. The SDK derives the digest from
-the signed bytes before submitting. A lost reply recovers that exact receipt through the Core transaction reader. A
-missing or incomplete receipt is uncertain, blocks every later write and is never resubmitted. Each tab keeps its
-uncertain digests in its own `sessionStorage`; browser storage never holds signatures or transaction bytes. An
+the signed bytes before submitting. After a lost reply the same signed bytes are sent once more from memory, because one digest executes at most once;
+then that exact receipt is recovered through the Core transaction reader. A missing or incomplete receipt is uncertain
+and blocks every later write. A rebuilt transaction is never sent in its place. A transaction ends one epoch after the
+lane's last receipt: once the chain is past that epoch and the digest is still absent, it can no longer execute and its
+record is released. Each tab keeps its uncertain digests in its own `sessionStorage`; browser storage never holds
+signatures or transaction bytes. An
 executed failure has a digest and is never retried.
 
 Move exposes the smallest custody-safe primitives. The SDK owns batching, optional stack preparation, Display setup

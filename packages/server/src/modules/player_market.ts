@@ -17,6 +17,7 @@ import { channels, type EventEnvelope } from '../protocol.ts'
 import { create_watcher } from '../pubsub_bus.ts'
 import { observe_market_prices } from '../market_prices_observer.ts'
 import { coalesced_reader } from '../latest_read.ts'
+import { get_pack_burned } from '../reads/get_admin_overview.ts'
 import { get_box_openings } from '../reads/get_box_openings.ts'
 import { get_market_slice } from '../reads/get_market_slice.ts'
 import logger from '../logger.ts'
@@ -90,7 +91,11 @@ export default {
       async () => {
         const observation = get_state().market_observation
         return observation?.kind === 'openings'
-          ? { observation, openings: await get_box_openings(pubsub.graph, observation.boxes) }
+          ? {
+              observation,
+              openings: await get_box_openings(pubsub.graph, observation.boxes),
+              burned_kares: await get_pack_burned(pubsub.graph),
+            }
           : null
       },
       (result) => {

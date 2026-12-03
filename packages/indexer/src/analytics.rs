@@ -15,6 +15,8 @@ pub const LONG_RETENTION_MS: u64 = 400 * DAY_MS;
 pub const CHARACTER_CREATION_MIST: u64 = 10_000_000_000;
 
 pub const ADDRESS_FIRST_SEEN_KEY: &str = "analytics:addresses";
+/// The series of addresses that bought card packs, beside `active`.
+pub const PACK_OPENERS: &str = "pack_openers";
 
 pub fn bucket_15m(ts_ms: u64) -> u64 {
     ts_ms / BUCKET_15M_MS * BUCKET_15M_MS
@@ -89,6 +91,14 @@ pub struct MoneyDelta {
     /// The treasury's fee on the KARES market, in the coin a trade paid it in: SUI or KARES.
     pub market_fee_mist: u64,
     pub market_fee_kares: u64,
+    /// Card packs, in KARES: what buyers paid, the treasury's share of it, what reached the pot, what
+    /// the pot paid for cards sold back, and what was burned. `pack_cards` counts the cards pulled.
+    pub pack_volume_kares: u64,
+    pub pack_fee_kares: u64,
+    pub pack_pot_in_kares: u64,
+    pub pack_payout_kares: u64,
+    pub pack_burned_kares: u64,
+    pub pack_cards: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

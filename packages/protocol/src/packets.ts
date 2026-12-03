@@ -380,6 +380,23 @@ export type AdminRevenueOverview = Readonly<{
   money: readonly AdminMoneyPoint[]
 }>
 
+/** Card packs over one window, in KARES base units. The pot's result is `pot_in_kares - payout_kares`. */
+export type AdminPackTotals = Readonly<{
+  cards: number
+  volume_kares: string
+  fee_kares: string
+  pot_in_kares: string
+  payout_kares: string
+  burned_kares: string
+}>
+export type AdminPackWindow = AdminPackTotals &
+  Readonly<{ /** Distinct addresses that bought a pack. */ openers: number }>
+export type AdminPacksOverview = Readonly<{
+  last_24h: AdminPackWindow
+  last_30d: AdminPackWindow
+  all_time: AdminPackTotals
+}>
+
 export type AdminPlayersOverview = Readonly<{
   days: AdminRangeDays
   bucket: AdminBucket
@@ -432,6 +449,7 @@ export type AdminOverviewResult = Readonly<{
   online: AdminOnlineOverview
   addresses: AdminAddressesOverview
   characters: AdminCharactersOverview
+  packs: AdminPacksOverview
 }>
 
 export type AdminOverviewSection = 'revenue' | 'players' | 'transactions' | 'online' | 'addresses' | 'characters'
@@ -924,7 +942,12 @@ export type ServerPackets = {
   'packet/leaderboard_error': { observation: LeaderboardObservation; reason: 'unavailable' }
   'packet/market_slice': MarketPage & { observation: MarketObservation }
   /** The newest openings of the boxes an `openings` observation names, sent again when one of them opens. */
-  'packet/box_openings': { observation: MarketObservation; openings: readonly BoxOpeningRow[] }
+  'packet/box_openings': {
+    observation: MarketObservation
+    openings: readonly BoxOpeningRow[]
+    /** Every KARES card packs have burned since the first one, in base units. */
+    burned_kares: string
+  }
   /** Every publicly listed type with its quote, sent when the list changes while any market surface is observed. */
   'packet/market_types': { items: readonly MarketType[] }
   'packet/market_prices': { observation: MarketPriceObservation } & MarketPriceSnapshot

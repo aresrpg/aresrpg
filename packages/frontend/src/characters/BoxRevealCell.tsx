@@ -21,6 +21,20 @@ const OpeningBox = ({ item_type }: Readonly<{ item_type: string }>) => (
   </div>
 )
 
+/** Under a reward's name: its amount, or a small caption over what it is worth. */
+const Worth = ({
+  worth,
+  amount,
+}: Readonly<{ worth: Readonly<{ caption: string; value: string }> | null; amount: number }>) =>
+  worth ? (
+    <p className="boxreveal__worth">
+      <small>{worth.caption}</small>
+      <strong>{worth.value}</strong>
+    </p>
+  ) : (
+    <strong className="boxreveal__quantity">×{amount}</strong>
+  )
+
 export const BoxRevealCell = ({
   item_type,
   phase,
@@ -35,7 +49,7 @@ export const BoxRevealCell = ({
   text: CopyText
   sound?: boolean
   /** What a reward is worth, said under its name in place of its amount: a pack card's sell-back price. */
-  worth?: (item_type: string) => string | null
+  worth?: (item_type: string) => Readonly<{ caption: string; value: string }> | null
 }>) => {
   if (phase === 'spinning' && roll) return <BoxCarousel box={item_type} reward={roll.item_type} sound={sound} />
   if (phase !== 'reveal') return <OpeningBox item_type={item_type} />
@@ -50,7 +64,7 @@ export const BoxRevealCell = ({
             src={item_detail_icon(roll.item_type) ?? undefined}
           />
           <div className="boxreveal__reward-name">{items_by_type[roll.item_type]?.name}</div>
-          <strong className="boxreveal__quantity">{worth?.(roll.item_type) ?? `×${String(roll.amount)}`}</strong>
+          <Worth worth={worth?.(roll.item_type) ?? null} amount={roll.amount} />
         </div>
       ) : (
         <div aria-busy="true" className="boxreveal__card boxreveal__card--resolving">

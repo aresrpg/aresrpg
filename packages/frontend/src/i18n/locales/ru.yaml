@@ -2222,6 +2222,7 @@ packs_page:
   all_relics: 'Все реликвии в портфеле'
   pulls: 'Последние открытия'
   pulls_empty: 'Пока не открыт ни один набор.'
+  burned: '{percent}% всех KARES сожжено наборами карт'
   my_cards: 'Мои карты'
   my_cards_empty: 'У вас пока нет карт.'
   sell_back: 'Продать обратно · {amount} KARES'

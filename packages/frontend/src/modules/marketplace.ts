@@ -90,6 +90,8 @@ export type MarketplaceState = CatalogueProjection &
     types: readonly MarketType[] | null
     /** The newest openings of the loot boxes on screen; null until the observation's first answer. */
     openings: readonly BoxOpeningRow[] | null
+    /** Every KARES card packs have burned, in base units; null until the openings' first answer. */
+    pack_burned_kares: bigint | null
     next_cursor: string | null
     page_cursors: readonly string[]
     /** What the market view on screen observes; null while none is. */
@@ -138,6 +140,7 @@ export const initial_marketplace_state = (): MarketplaceState =>
     prices: initial_price_history(),
     types: null,
     openings: null,
+    pack_burned_kares: null,
     next_cursor: null,
     page_cursors: [],
     observation: null,
@@ -247,7 +250,7 @@ const fold_packet = (
   if (packet.type === 'packet/market_slice') return fold_slice(market, packet, address)
   if (packet.type === 'packet/box_openings')
     return same_observation(market.observation, packet.observation)
-      ? Object.freeze({ ...market, openings: packet.openings })
+      ? Object.freeze({ ...market, openings: packet.openings, pack_burned_kares: BigInt(packet.burned_kares) })
       : market
   if (packet.type === 'packet/market_history')
     return Object.freeze({
@@ -275,6 +278,7 @@ const without_page = (market: MarketplaceState, asked: Pick<MarketplaceState, 'o
     ...asked,
     listings: [],
     openings: null,
+    pack_burned_kares: null,
     ready_request: null,
     next_cursor: null,
     page_cursors: [],

@@ -105,6 +105,19 @@
 .pk-tier[aria-pressed='true'] span span {
   color: var(--aui-soft);
 }
+/* Four tabs in a row: the unit goes first when the row gets tight, before the tabs stack their art. */
+@container pk (max-width: 1100px) {
+  .pk-tier em {
+    display: none;
+  }
+}
+.pk-tier > span {
+  min-width: 0;
+}
+.pk-tier b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .pk-panel {
   min-width: 0;
   border: 1px solid var(--aui-line);
@@ -196,6 +209,12 @@
   font: 500 12px var(--aui-font-mono);
   color: var(--aui-faint);
 }
+.pk-burned {
+  margin: 4px 0 0;
+  padding: 0 16px;
+  font-size: 12px;
+  color: var(--aui-faint);
+}
 .pk-top {
   padding: 12px 16px 14px;
   border-bottom: 1px solid var(--aui-hair);
@@ -251,10 +270,15 @@
 .pk-ladder td:last-child {
   color: var(--aui-ink);
 }
+/* Ten pulls show; the older ones are a scroll away. */
 .pk-pulls {
   list-style: none;
   margin: 8px 0 0;
   padding: 0 0 6px;
+  max-height: 386px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .pk-pulls li {
   display: grid;

@@ -5,6 +5,7 @@
 import type { ItemRow } from '@aresrpg/protocol'
 import type { AuthSession } from '@aresrpg/sdk/auth'
 import { PACK_POT_SHORT, type PackHouse } from '@aresrpg/sdk/kares'
+import { KARES_SUPPLY } from '@aresrpg/sdk/kares-economics'
 import { Button, ItemStatLine } from '@aresrpg/ui'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -31,7 +32,6 @@ import {
   PACK_TIERS,
   pack_card,
   price_of,
-  PULLS_SHOWN,
   template_of,
   tier_of_card,
   type PackCard,
@@ -201,9 +201,16 @@ const Ladder = ({ text, price, house, tier }: Parts & Readonly<{ house: PackHous
 
 /** The latest pulls of every tier, pushed by the server. It asks again whenever no other market view holds
  *  the socket's one observation (the sale dialog takes it while it is open). */
+/** A share of the whole KARES supply, with the digits a small share needs to not read as zero. */
+const supply_share = (amount: bigint, locale: string): string =>
+  new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 }).format(
+    Number((amount * 100_000_000n) / KARES_SUPPLY) / 1_000_000
+  )
+
 const RecentPulls = ({ text }: Readonly<{ text: CopyText }>) => {
   const observation = useSiteStore(({ marketplace }) => marketplace.observation)
   const openings = useSiteStore(({ marketplace }) => marketplace.openings)
+  const burned = useSiteStore(({ marketplace }) => marketplace.pack_burned_kares)
   const locale = useSiteStore((state) => state.locale)
   useEffect(() => {
     const boxes = PACK_TIERS.flatMap(({ item_type }) => template_of(item_type) ?? [])
@@ -228,11 +235,14 @@ const RecentPulls = ({ text }: Readonly<{ text: CopyText }>) => {
         <h3>{text('pulls')}</h3>
         <span>{text('every_tier')}</span>
       </div>
+      {burned !== null && burned > 0n && (
+        <p className="pk-burned">{text('burned', { percent: supply_share(burned, locale) })}</p>
+      )}
       {openings !== null && pulls.length === 0 ? (
         <p className="pk-empty">{text('pulls_empty')}</p>
       ) : (
         <ul className="pk-pulls">
-          {pulls.slice(0, PULLS_SHOWN).map(({ row, card, tier }) => (
+          {pulls.map(({ row, card, tier }) => (
             <li key={row.id}>
               <Grade text={text} card={card} />
               <span>{card.title}</span>
@@ -341,9 +351,11 @@ const MyCards = ({
 }: Parts & Readonly<{ copy: AppCopy; house: PackHouse; finance: Finance }>) => {
   const sale = useMarketSell()
   // The cards the account can still dispose of: one that is listed or in a trade is not shown here.
+  // A card with a sale receipt is gone, whatever the bag still shows: it cannot be pressed a second time.
+  const [gone, set_gone] = useState<ReadonlySet<string>>(new Set())
   const owned = sale.items.flatMap((selection) => {
     const card = pack_card(selection.row.item_type)
-    return card ? [{ selection, card }] : []
+    return card && !gone.has(selection.row.id) ? [{ selection, card }] : []
   })
   // The pot is never checked here: the house alone says whether it can pay, by refusing the transaction.
   const [asked, ask] = useState<string | null>(null)
@@ -371,7 +383,9 @@ const MyCards = ({
   const running_id = running?.item_id
   useEffect(() => {
     const amount = running_id ? asked_prices.current.get(running_id) : undefined
-    if (digest && amount !== undefined) set_sold((last) => (last?.digest === digest ? last : { digest, amount }))
+    if (!digest || !running_id || amount === undefined) return
+    set_sold((last) => (last?.digest === digest ? last : { digest, amount }))
+    set_gone((ids) => (ids.has(running_id) ? ids : new Set([...ids, running_id])))
   }, [digest, running_id])
   return (
     <section className="pk-mine">

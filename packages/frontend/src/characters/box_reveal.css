@@ -222,6 +222,27 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+.boxreveal__worth {
+  display: grid;
+  justify-items: center;
+  gap: clamp(1px, calc(var(--cell) / 90), 3px);
+  margin: 0;
+  text-align: center;
+  line-height: 1.1;
+}
+.boxreveal__worth small {
+  color: var(--color-muted);
+  font-size: clamp(6px, calc(var(--cell) / 26), 11px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.boxreveal__worth strong {
+  color: var(--color-gold);
+  font-size: clamp(8px, calc(var(--cell) / 17), 16px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .boxreveal__card--resolving {
   border-color: var(--color-border);
 }

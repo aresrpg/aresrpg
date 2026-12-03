@@ -614,3 +614,188 @@ mod market_fee {
         assert_eq!((old.market_fee_mist, old.market_fee_kares), (0, 0));
     }
 }
+
+/// Card packs: the house's pot, the buyer's payment and the treasury's fee, read from the objects.
+mod card_packs {
+    use super::*;
+    use crate::pack_house::{flow, house_head, PackFlow};
+    use sui_indexer_alt_framework::types::base_types::{
+        MoveObjectType, ObjectID, SequenceNumber, SuiAddress,
+    };
+    use sui_indexer_alt_framework::types::digests::TransactionDigest;
+    use sui_indexer_alt_framework::types::object::{MoveObject, Object, Owner};
+    use sui_indexer_alt_framework::types::TypeTag;
+
+    // Mainnet house 0x65359f4f…d46a at version 1120899518, read 2026-12-03 over GraphQL
+    // (`contents.bcs`): treasury 0x37cf46b4…0cd8, 1% + 1% shares, pot 12,264,500 KARES.
+    const HOUSE_BCS: &str = include_str!("../fixtures/pack_house_v1120899518.hex");
+    const HOUSE: &str = "0x65359f4fd477cc92e9d38dac26b5a89fd21be1fb22d271db74cdc7ba7188d46a";
+    const TREASURY: &str = "0x37cf46b499f740e653644bd2f7a8ed97f248e8b3c69d5d12c97d7845a54c0cd8";
+    const KARES: &str =
+        "0x079e59bdc768130c8c5f0f4e1f4ce33380960af0699b1281ffbf52aedbcf20e2::kares::KARES";
+    const REWARDS: &str = "0xb949a8f9ab1fcd65ae3015f2d6a7992f093ea4204a4ed452d8385f968cedd948";
+    const BUYER: &str = "0x3d1342fb7de99c69ce821183bcfc5b6374d81453bf5ca9bf7e383e75b3722983";
+    const UNIT: u64 = 1_000_000_000;
+    const CAPTURED_POT: u64 = 12_264_500 * UNIT;
+    /// Where the pot stands in the captured bytes: id, treasury, the 81-byte game type name, two shares.
+    const POT_AT: usize = 32 + 32 + 1 + 81 + 16;
+
+    fn address(hex: &str) -> SuiAddress {
+        SuiAddress::from(ObjectID::from_hex_literal(hex).unwrap())
+    }
+    fn house(package: &str, pot: u64) -> Object {
+        let mut contents = hex::decode(HOUSE_BCS.trim()).unwrap();
+        contents[POT_AT..POT_AT + 8].copy_from_slice(&pot.to_le_bytes());
+        let TypeTag::Struct(tag) = format!("{package}::packs::House<{KARES}>").parse().unwrap()
+        else {
+            unreachable!()
+        };
+        // SAFETY: a test object; the bytes are the captured house with only its pot rewritten.
+        let object = unsafe {
+            MoveObject::new_from_execution_with_limit(
+                MoveObjectType::from(*tag),
+                false,
+                SequenceNumber::from_u64(2),
+                contents,
+                4096,
+            )
+        }
+        .unwrap();
+        Object::new_move(
+            object,
+            Owner::Shared {
+                initial_shared_version: SequenceNumber::from_u64(1),
+            },
+            TransactionDigest::ZERO,
+        )
+    }
+    fn kares(id: &str, owner: &str, balance: u64) -> Object {
+        Object::new_move(
+            MoveObject::new_coin(
+                KARES.parse().unwrap(),
+                SequenceNumber::from_u64(1),
+                ObjectID::from_hex_literal(id).unwrap(),
+                balance,
+            ),
+            Owner::AddressOwner(address(owner)),
+            TransactionDigest::ZERO,
+        )
+    }
+    fn read(inputs: &[Object], outputs: &[Object]) -> Option<PackFlow> {
+        flow(
+            &address(BUYER),
+            &inputs.iter().collect::<Vec<_>>(),
+            &outputs.iter().collect::<Vec<_>>(),
+        )
+    }
+
+    #[test]
+    fn the_captured_house_gives_its_treasury_and_pot_and_a_purchase_reads_as_its_three_shares() {
+        let captured = hex::decode(HOUSE_BCS.trim()).unwrap();
+        let (treasury, pot) = house_head(&captured).unwrap();
+        assert_eq!(format!("0x{}", hex::encode(treasury)), TREASURY);
+        assert_eq!(pot, CAPTURED_POT);
+        assert!(house_head(&captured[..100]).is_none());
+        // One Brass pack: 100,000 KARES paid from a coin of 150,000; 98% to the pot, 1% to the treasury.
+        let before = [
+            house(REWARDS, CAPTURED_POT),
+            kares("0xa1", BUYER, 150_000 * UNIT),
+        ];
+        let after = [
+            house(REWARDS, CAPTURED_POT + 98_000 * UNIT),
+            kares("0xa1", BUYER, 50_000 * UNIT),
+            kares("0xa2", TREASURY, 1_000 * UNIT),
+        ];
+        let bought = read(&before, &after).unwrap();
+        assert_eq!(
+            bought,
+            PackFlow {
+                pot_before: CAPTURED_POT,
+                pot_after: CAPTURED_POT + 98_000 * UNIT,
+                sender_spent: 100_000 * UNIT,
+                sender_received: 0,
+                treasury_gained: 1_000 * UNIT,
+            }
+        );
+        // A transaction that changed no house has no flow.
+        assert!(read(&before[1..], &after[1..]).is_none());
+        let _ = HOUSE;
+    }
+
+    #[test]
+    fn purchases_and_sell_backs_enter_the_totals_only_behind_the_game_doors() {
+        let handler = AresHandler::new(GAME, GAME, &[GAME.to_string()]).unwrap();
+        let run = |txs: &[OwnedTx]| handler.writes(CKPT, 9, TS, txs).unwrap();
+        let opened = || {
+            event(
+                GAME,
+                "loot_box",
+                "LootBoxOpened",
+                &(id(40), id(41), 1u32, addr(7)),
+            )
+        };
+        let bought = PackFlow {
+            pot_before: CAPTURED_POT,
+            pot_after: CAPTURED_POT + 196_000 * UNIT,
+            sender_spent: 200_000 * UNIT,
+            sender_received: 0,
+            treasury_gained: 2_000 * UNIT,
+        };
+        let buy = |package: &str, successful: bool| OwnedTx {
+            successful,
+            move_calls: vec![format!("{package}::api::buy_packs")],
+            events: vec![opened(), opened()],
+            pack: Some(bought),
+            ..tx()
+        };
+        let sell = OwnedTx {
+            sender: addr(8),
+            move_calls: vec![format!("{GAME}::api::sell_card")],
+            pack: Some(PackFlow {
+                pot_before: CAPTURED_POT,
+                pot_after: CAPTURED_POT - 80_000 * UNIT,
+                sender_spent: 0,
+                sender_received: 80_000 * UNIT,
+                treasury_gained: 0,
+            }),
+            ..tx()
+        };
+        let writes = run(&[buy(GAME, true), sell.clone()]);
+        let counted = totals(&writes).unwrap();
+        assert_eq!(
+            [
+                counted.pack_volume_kares,
+                counted.pack_fee_kares,
+                counted.pack_pot_in_kares,
+                counted.pack_burned_kares,
+                counted.pack_payout_kares,
+                counted.pack_cards,
+            ],
+            [
+                u128::from(200_000 * UNIT),
+                u128::from(2_000 * UNIT),
+                u128::from(196_000 * UNIT),
+                u128::from(2_000 * UNIT),
+                u128::from(80_000 * UNIT),
+                2,
+            ]
+        );
+        // The buyer is counted as an opener; the seller is not.
+        let openers: Vec<_> = writes
+            .iter()
+            .filter_map(|write| match write {
+                Write::PackOpener(fact) => Some(fact.address),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(openers, vec![addr(7)]);
+        // A failed purchase, the same names in another package, and an admin deposit count nothing.
+        let deposit = OwnedTx {
+            move_calls: vec![format!("{REWARDS}::packs::deposit")],
+            pack: Some(bought),
+            ..tx()
+        };
+        let none = totals(&run(&[buy(GAME, false), buy(REWARDS, true), deposit]));
+        assert!(none.is_none_or(|totals| totals.pack_volume_kares == 0 && totals.pack_cards == 0));
+    }
+}

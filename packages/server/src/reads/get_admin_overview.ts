@@ -14,6 +14,8 @@ import type {
   AdminOverviewResult,
   AdminOverviewSection,
   AdminOverviewSectionResult,
+  AdminPackTotals,
+  AdminPacksOverview,
   AdminPlayersOverview,
   AdminRangeDays,
   AdminRevenueOverview,
@@ -73,7 +75,7 @@ const safe_count = (value: bigint, label: string): number => {
 }
 
 const numeric_rows = async (
-  graph: GraphBus,
+  graph: Pick<GraphBus, 'analytics_totals'>,
   keys: readonly string[]
 ): Promise<ReadonlyMap<string, AnalyticsTotals>> => {
   const unique = [...new Set(keys)]
@@ -180,6 +182,48 @@ const load_players = async (graph: GraphBus, days: AdminRangeDays, now_ms: numbe
     dau: active_counts.at(-1) ?? 0,
     rolling_30d: new Set(daily_members.flat()).size,
     activity,
+  })
+}
+
+const pack_totals = (rows: readonly AnalyticsTotals[]): AdminPackTotals => {
+  const sum = (field: keyof AnalyticsTotals & `pack_${string}`): bigint =>
+    rows.reduce((total, row) => total + bigint(row[field]), 0n)
+  return Object.freeze({
+    cards: safe_count(sum('pack_cards'), 'card count'),
+    volume_kares: sum('pack_volume_kares').toString(),
+    fee_kares: sum('pack_fee_kares').toString(),
+    pot_in_kares: sum('pack_pot_in_kares').toString(),
+    payout_kares: sum('pack_payout_kares').toString(),
+    burned_kares: sum('pack_burned_kares').toString(),
+  })
+}
+
+/** Card packs since their first purchase: what the public tab says was burned. */
+export const get_pack_burned = async (graph: Pick<GraphBus, 'analytics_totals'>): Promise<string> =>
+  (await graph.analytics_totals([ALL_TOTALS_KEY]))[0]?.pack_burned_kares ?? '0'
+
+/** Fixed windows, as the transactions card has: the last 24 hours in 15-minute rows, the last 30 days in days. */
+export const get_pack_statistics = async (
+  graph: Pick<GraphBus, 'analytics_totals' | 'analytics_sets'>,
+  now_ms: number
+): Promise<AdminPacksOverview> => {
+  const windows = [range_buckets(1, now_ms), range_buckets(30, now_ms)] as const
+  const keys = (series: string, range: (typeof windows)[number]) =>
+    range.values.map((at_ms) => `analytics:${series}:${range.tier}:${at_ms}`)
+  const totals_keys = windows.map((range) => keys('totals', range))
+  const [rows, ...openers] = await Promise.all([
+    numeric_rows(graph, [ALL_TOTALS_KEY, ...totals_keys.flat()]),
+    ...windows.map((range) => graph.analytics_sets(keys('pack_openers', range))),
+  ])
+  const window = (index: number) =>
+    Object.freeze({
+      ...pack_totals(totals_keys[index]!.map((key) => rows.get(key) ?? ZERO_TOTALS)),
+      openers: new Set(openers[index]!.flat()).size,
+    })
+  return Object.freeze({
+    last_24h: window(0),
+    last_30d: window(1),
+    all_time: pack_totals([rows.get(ALL_TOTALS_KEY) ?? ZERO_TOTALS]),
   })
 }
 
@@ -326,13 +370,14 @@ export const get_admin_overview = async (
     now_ms?: number
   }>
 ): Promise<AdminOverviewResult> => {
-  const [revenue, players, transactions, online, addresses, characters, checkpoint] = await Promise.all([
+  const [revenue, players, transactions, online, addresses, characters, packs, checkpoint] = await Promise.all([
     load_revenue(bus, revenue_days, now_ms),
     load_players(bus, players_days, now_ms),
     load_transactions(bus, transactions_days, now_ms),
     load_online(mesh, online_days, now_ms),
     load_addresses(bus, addresses_days, now_ms),
     load_characters(graph, bus, characters_days, now_ms),
+    get_pack_statistics(bus, now_ms),
     bus.indexed_checkpoint(),
   ])
   return Object.freeze({
@@ -344,5 +389,6 @@ export const get_admin_overview = async (
     online,
     addresses,
     characters,
+    packs,
   })
 }

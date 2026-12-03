@@ -55,7 +55,8 @@ test('a lost or hanging response recovers the exact receipt by digest and folds 
     { on_receipt: (value) => void folds.push(value) }
   )
   expect(await lost.submit(raw, ['signature'], { include: { objectTypes: true } })).toBe(receipt)
-  expect([executions, folds]).toEqual([1, [receipt]])
+  // The lost reply is answered by one resend of the same bytes; the receipt still folds once.
+  expect([executions, folds]).toEqual([2, [receipt]])
   expect(reads[0]).toMatchObject({ digest, include: { effects: true, events: true, objectTypes: true } })
 
   let finish!: (value: typeof receipt) => void
@@ -148,7 +149,8 @@ test('the SDK folds a recovered receipt into its cache and observers exactly as 
     await resolver(data, options, next)
   }
   await expect(sdk.execute(stale)).rejects.toThrow('NOT submitted')
-  expect({ signatures, executions }).toEqual({ signatures: 1, executions: 1 })
+  // Signed once; the same bytes are sent a second time after the lost reply.
+  expect({ signatures, executions }).toEqual({ signatures: 1, executions: 2 })
 })
 
 test('an unknown outcome blocks every new intent, survives executor recreation and is never overwritten', async () => {
@@ -175,7 +177,8 @@ test('an unknown outcome blocks every new intent, survives executor recreation a
   await expect(restored.before_next(false)).rejects.toThrow('previous transaction recovered')
   await expect(restored.before_next(false)).rejects.toThrow('previous transaction recovered')
   await create().before_next()
-  expect([executions, create().is_transaction_idle()]).toEqual([1, true])
+  // Two sends of the one signed transaction, both from the tab that signed it; a recreated lane never sends.
+  expect([executions, create().is_transaction_idle()]).toEqual([2, true])
 
   for (const partial of [
     { Transaction: { digest: 'wrong' } },
@@ -194,6 +197,99 @@ test('an unknown outcome blocks every new intent, survives executor recreation a
     await expect(mismatched.submit(raw, ['signature'])).rejects.toThrow('outcome unknown')
     expect(record.getItem('testnet:alice')).toContain(digest)
   }
+})
+
+test('a browser sends the same signed bytes once more after a lost reply, from memory alone', async () => {
+  const record = memory_storage()
+  const sent: Uint8Array[] = []
+  const waits: string[] = []
+  const browser = (failures: number) =>
+    lane(
+      {
+        executeTransaction: async ({ transaction }) => {
+          sent.push(transaction)
+          if (sent.length <= failures) throw new Error('response unavailable')
+          return receipt
+        },
+        waitForTransaction: async ({ digest: waited }) => {
+          waits.push(waited)
+          throw new Error('not found')
+        },
+      },
+      { storage: record }
+    )
+  // One digest runs at most once: the second send executes it, or returns what already ran.
+  expect(await browser(1).submit(raw, ['signature'])).toBe(receipt)
+  expect([sent, waits, record.getItem('testnet:alice')]).toEqual([[raw, raw], [], null])
+  // No receipt twice: the digest is waited for, then the outcome is unknown, as before.
+  sent.length = 0
+  const unknown = await browser(2)
+    .submit(raw, ['signature'])
+    .then(
+      () => new Error('the submission resolved'),
+      (error: unknown) => error as Error
+    )
+  // The node's own answer to the send is kept as the cause, so the report says why no receipt came.
+  expect([unknown.message.includes('outcome unknown'), (unknown.cause as Error).message]).toEqual([
+    true,
+    'response unavailable',
+  ])
+  expect([sent.length, waits]).toEqual([2, [digest]])
+  // Storage never holds the bytes or a signature, so a reloaded tab waits and does not send.
+  expect(record.getItem('testnet:alice')).not.toMatch(/signature|bytes/)
+  sent.length = 0
+  await expect(browser(0).before_next()).rejects.toThrow('outcome unknown')
+  expect(sent).toEqual([])
+})
+
+test('an unknown outcome releases itself once its transaction can no longer execute, and only then', async () => {
+  // 2026-12-03 mainnet: three purchases never reached the chain and their tab stayed blocked for good.
+  const record = memory_storage()
+  const unknown = (expires_epoch?: number) =>
+    record.setItem('testnet:alice', JSON.stringify({ digest, phase: 'submitted', expires_epoch }))
+  const clock = { epoch: 5 }
+  const create = (found = false) =>
+    lane(
+      {
+        waitForTransaction: async () => {
+          if (!found) throw new Error('not found')
+          return receipt
+        },
+      },
+      { storage: record, current_epoch: async () => clock.epoch }
+    )
+  // Inside its last valid epoch the transaction may still execute: the lane stays blocked.
+  unknown(5)
+  await expect(create().before_next()).rejects.toThrow('outcome unknown')
+  expect(record.getItem('testnet:alice')).toContain(digest)
+  // Past it, an absent transaction is dead: the lane is free and the next intent goes on.
+  clock.epoch = 6
+  const freed = create()
+  await expect(freed.before_next()).resolves.toBe(false)
+  expect([record.getItem('testnet:alice'), freed.is_transaction_idle()]).toEqual([null, true])
+  await expect(lane({}, { storage: record }).submit(raw, ['signature'])).resolves.toBeDefined()
+  // A transaction that did execute before its expiry is still recovered, never released.
+  unknown(5)
+  await expect(create(true).before_next(false)).rejects.toThrow('previous transaction recovered')
+  // A record without an expiry, or an epoch that cannot be read, proves nothing.
+  unknown()
+  clock.epoch = 99
+  await expect(create().before_next()).rejects.toThrow('outcome unknown')
+  unknown(5)
+  const blind = lane(
+    {
+      waitForTransaction: async () => {
+        throw new Error('not found')
+      },
+    },
+    {
+      storage: record,
+      current_epoch: async () => {
+        throw new Error('node down')
+      },
+    }
+  )
+  await expect(blind.before_next()).rejects.toThrow('outcome unknown')
 })
 
 test('missing recovery evidence refuses submission; a failed receipt fold keeps the evidence', async () => {
@@ -272,7 +368,7 @@ test('a memory-only lane keeps ambiguity for its own lifetime, folds a certified
   visible = true
   expect([await memory.recover_pending(), await memory.recover_pending()]).toEqual([true, false])
   await expect(memory.before_next(false)).rejects.toThrow('previous transaction recovered')
-  expect({ sends, folds }).toEqual({ sends: 1, folds: 1 })
+  expect({ sends, folds }).toEqual({ sends: 2, folds: 1 })
 
   const failed = {
     FailedTransaction: {

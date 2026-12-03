@@ -13,7 +13,7 @@ export type BoxOpeningsQuery = Readonly<{ kind: 'openings'; boxes: readonly stri
 /** How many box templates one observation may name. */
 export const BOX_OPENINGS_BOXES = 8
 /** How many openings one observation receives, newest first. */
-export const BOX_OPENINGS_ROWS = 20
+export const BOX_OPENINGS_ROWS = 50
 export type BoxOpeningRow = Readonly<{
   id: string
   box_template: string

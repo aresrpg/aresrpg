@@ -2222,6 +2222,7 @@ packs_page:
   all_relics: 'Mọi thánh tích trong danh mục'
   pulls: 'Lượt mở gần đây'
   pulls_empty: 'Chưa có gói nào được mở.'
+  burned: '{percent}% tổng KARES đã bị đốt bởi các gói thẻ'
   my_cards: 'Thẻ của tôi'
   my_cards_empty: 'Bạn chưa có thẻ nào.'
   sell_back: 'Bán lại · {amount} KARES'
