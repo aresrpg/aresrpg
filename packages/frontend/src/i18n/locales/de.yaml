@@ -211,8 +211,7 @@ trade_panel:
   recover_notice: Hole dein gesamtes Angebot in einer Transaktion zurück.
   waiting_counterparty: Deine Seite ist abgeschlossen. Warte auf die Gegenpartei.
   finalizing: Wird abgeschlossen…
-transaction_unknown_toast: Deine letzte Aktion wird noch geprüft. Weitere Transaktionen bleiben gesperrt, bis ihr Ergebnis bekannt ist.
-transaction_recovered_toast: Deine vorherige Transaktion wurde gefunden. Lade die Seite neu, um ihr Ergebnis vor der nächsten Aktion zu sehen.
+transaction_unknown_toast: Deine letzte Aktion wurde nicht bestätigt. Prüfe dein Guthaben und deine Gegenstände, bevor du erneut handelst.
 world_hud:
   crew_talk: 'Mit Blast Girl sprechen'
   crew_talk_touch: 'Mit Blast Girl sprechen'
@@ -2353,8 +2352,7 @@ kares_page:
   error_funds: 'Das Guthaben reicht für diese Aktion und ihre Gebühren nicht aus.'
   error_connection: 'Die Verbindung ist fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.'
   error_session: 'Die Wallet-Sitzung ist nicht verfügbar. Verbinde dich erneut.'
-  error_unknown: 'Deine letzte Aktion wird noch geprüft. Weitere Transaktionen bleiben gesperrt, bis ihr Ergebnis bekannt ist.'
-  error_recovered: 'Deine vorherige Transaktion wurde gefunden. Lade die Seite neu, um ihr Ergebnis vor der nächsten Aktion zu sehen.'
+  error_unknown: 'Deine letzte Aktion wurde nicht bestätigt. Prüfe dein Guthaben und deine Gegenstände, bevor du erneut handelst.'
 
 leaderboard_page:
   profile_title: 'Spielerprofil'

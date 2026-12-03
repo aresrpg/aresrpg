@@ -51,7 +51,7 @@ const terms: CurrencyLaunch = {
   },
 }
 const launch_sdk = () => {
-  const sdk = SDK({ client: fake_client(), signer, network: 'testnet', pins: {}, transaction_storage: null })
+  const sdk = SDK({ client: fake_client(), signer, network: 'testnet', pins: {} })
   for (const object_id of [id(101), id(103), id(104), id(105)])
     sdk.cache.owned.set(object_id, { objectId: object_id, version: '1', digest })
   return sdk

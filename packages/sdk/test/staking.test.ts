@@ -371,7 +371,7 @@ test('a snapshot verifies every linked reserve and fails closed behind any certi
 test('stake reuses a position, claims and withdrawals are one bounded PTB, payouts transfer together', async () => {
   const { state, client: finance } = finance_chain()
   const chain = fake_client()
-  const sdk = SDK({ client: chain, signer, network: 'testnet', pins: kares_test_pins, transaction_storage: null })
+  const sdk = SDK({ client: chain, signer, network: 'testnet', pins: kares_test_pins })
   for (const object_id of [id(201), id(202)])
     sdk.cache.owned.set(object_id, { objectId: object_id, version: '1', digest })
   const context = { sdk, address: owner }
@@ -433,7 +433,7 @@ test('stake reuses a position, claims and withdrawals are one bounded PTB, payou
   expect(opened).toEqual(['open_position', 'add_stake'])
   const refused = fake_client({ simulate_ok: false })
   const blocked = kares_actions({
-    sdk: SDK({ client: refused, signer, network: 'testnet', pins: kares_test_pins, transaction_storage: null }),
+    sdk: SDK({ client: refused, signer, network: 'testnet', pins: kares_test_pins }),
     client: finance as never,
     address: owner,
   })

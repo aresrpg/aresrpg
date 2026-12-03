@@ -392,7 +392,7 @@ const SellAll = ({
   return (
     <Button
       tone={armed ? 'primary' : undefined}
-      disabled={busy}
+      busy={busy}
       onBlur={() => arm(false)}
       onClick={() => {
         arm(!armed)
@@ -400,7 +400,11 @@ const SellAll = ({
       }}
       type="button"
     >
-      {armed ? text('sell_all_confirm', { count }) : text('sell_all', { amount: price(total) })}
+      {busy
+        ? text('selling')
+        : armed
+          ? text('sell_all_confirm', { count })
+          : text('sell_all', { amount: price(total) })}
     </Button>
   )
 }
@@ -435,8 +439,9 @@ const MyCards = ({
     ask(cards.length === 1 ? cards[0]!.row.id : null)
     cards.forEach(({ row, back }) => asked_prices.current.set(row.id, back))
     // One transaction per kiosk, and per `CARD_SALE_LIMIT` cards of it.
-    const kiosks = Map.groupBy(cards, ({ row }) => row.kiosk)
-    kiosks.forEach((held, kiosk) =>
+    const kiosks = [...new Set(cards.map(({ row }) => row.kiosk))]
+    kiosks.forEach((kiosk) => {
+      const held = cards.filter(({ row }) => row.kiosk === kiosk)
       Array.from({ length: Math.ceil(held.length / CARD_SALE_LIMIT) }, (_, part) =>
         held.slice(part * CARD_SALE_LIMIT, (part + 1) * CARD_SALE_LIMIT)
       ).forEach((part) =>
@@ -445,7 +450,7 @@ const MyCards = ({
           request: { kind: 'execute', action: { kind: 'card_sell', item_ids: part.map(({ row }) => row.id), kiosk } },
         })
       )
-    )
+    })
   }
   // A receipt is the sale: its amounts are the prices asked for the cards that were running when it arrived.
   const [sold, set_sold] = useState<Sold | null>(null)
@@ -467,7 +472,7 @@ const MyCards = ({
       <div className="pk-mine-h">
         <h2>{text('my_cards')}</h2>
         <span>{owned.length}</span>
-        {sellable.length > 1 && (
+        {(sellable.length > 1 || selling.size > 1) && (
           <SellAll
             text={text}
             price={price}

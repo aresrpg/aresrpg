@@ -51,7 +51,7 @@ const kiosk_cap = (kiosk = id(4)): KioskOwnerCap => ({
 })
 const game = (client: FakeClient = fake_client({ gas_used: sample_gas })) => ({
   client,
-  sdk: SDK({ client, signer, pins: game_pins, transaction_storage: null }),
+  sdk: SDK({ client, signer, pins: game_pins }),
 })
 const submitted = (client: FakeClient, index = -1) => Transaction.from(client.calls.submitted.at(index)!)
 const targets = (tx: Transaction) =>

@@ -184,7 +184,6 @@ export const fake_client = ({
     calls,
     core: {
       resolveTransactionPlugin: () => resolve_gas(calls, simulation_passes, failure_message, resolution_failure),
-      getCurrentSystemState: async () => ({ systemState: { epoch: '1', referenceGasPrice: '1000' } }),
       getChainIdentifier: async () => ({ chainIdentifier: digest }),
       getBalance: async () => {
         calls.balances += 1
@@ -233,8 +232,6 @@ export const fake_client = ({
           $kind: 'Transaction',
           Transaction: {
             digest: 'EXEC',
-            // The fake chain stays in epoch 1, as `getCurrentSystemState` says.
-            epoch: '1',
             events,
             effects: {
               status: execution_ok

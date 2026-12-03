@@ -60,7 +60,7 @@ export const local_packages = async ({ rpc_url, faucet_url } = { rpc_url: RPC, f
   const owner = Ed25519Keypair.generate()
   await requestSuiFromFaucetV2({ host: faucet_url, recipient: owner.toSuiAddress() })
   const sdk_for = (signer: Ed25519Keypair, pins: Pins = {}) =>
-    SDK({ signer, rpc_url, network: 'testnet', pins, gas_budget: 'estimate', transaction_storage: null })
+    SDK({ signer, rpc_url, network: 'testnet', pins, gas_budget: 'estimate' })
   const sdk = sdk_for(owner)
   const receipts: { label: string; digest: string }[] = []
   const send = async (label: string, transaction: Transaction, actor = sdk): Promise<Receipt> => {

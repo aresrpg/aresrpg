@@ -214,8 +214,7 @@ trade_panel:
   recover_notice: 지갑 거래 한 번으로 제안을 모두 회수합니다.
   waiting_counterparty: 내 쪽은 완료되었습니다. 상대방을 기다리는 중입니다.
   finalizing: 마무리 중…
-transaction_unknown_toast: 마지막 작업의 결과를 확인하고 있습니다. 결과가 확인될 때까지 추가 거래가 차단됩니다.
-transaction_recovered_toast: 이전 거래를 찾았습니다. 다음 작업을 선택하기 전에 새로고침해 결과를 확인하세요.
+transaction_unknown_toast: 마지막 작업이 확인되지 않았습니다. 다시 진행하기 전에 잔액과 아이템을 확인해 주세요.
 world_hud:
   crew_talk: 'Blast Girl과 대화'
   crew_talk_touch: 'Blast Girl과 대화'
@@ -2347,8 +2346,7 @@ kares_page:
   error_funds: 이 작업과 수수료를 지불할 자금이 부족합니다.
   error_connection: 연결에 실패했습니다. 연결 상태를 확인하고 다시 시도하세요.
   error_session: 지갑 세션을 이용할 수 없습니다. 다시 연결하세요.
-  error_unknown: 마지막 작업의 결과를 확인하고 있습니다. 결과가 확인될 때까지 추가 거래가 차단됩니다.
-  error_recovered: 이전 거래를 찾았습니다. 다음 작업을 선택하기 전에 새로고침해 결과를 확인하세요.
+  error_unknown: '마지막 작업이 확인되지 않았습니다. 다시 진행하기 전에 잔액과 아이템을 확인해 주세요.'
 leaderboard_page:
   profile_title: '플레이어 프로필'
   profile_jobs: '전체 캐릭터의 최고 직업 레벨'

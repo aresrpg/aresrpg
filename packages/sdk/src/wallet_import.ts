@@ -149,12 +149,6 @@ export const import_wallet_assets = async (
   const { client, source_sdk, source, owner_sdk, owner } = context
   const { before_sign } = options
   before_sign()
-  // An earlier submission with an unknown outcome is settled by its digest before anything is read or signed.
-  const recovered = await Promise.all([
-    source_sdk.recover_pending_transaction(),
-    owner_sdk.recover_pending_transaction(),
-  ])
-  if (recovered.some(Boolean)) throw new Error('[sdk] previous transaction recovered; reload before importing')
   const plan = await read_wallet_import(context, options.character_slots)
   const batch_limits = await read_agent_batch_limits(client)
   const source_kiosk_cap: KioskCapLoader = async (id) => {

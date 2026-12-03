@@ -13,7 +13,6 @@ import { read_agent_equipment, same_agent_equipment } from './agent_equipment.ts
 import { read_personal_kiosks } from './kiosk_discovery.ts'
 import { return_agent_assets, type AgentReturnOptions } from './agent_return.ts'
 import type { KioskCapLoader } from './kiosk_runner.ts'
-import type { TransactionStorage } from './transaction_execution.ts'
 import { set_agent_suins_default, type SuinsSelection } from './suins_actions.ts'
 import { read_agent_recovery_assets } from './agent_inventory.ts'
 import { check_agent_return, read_agent_returns, read_agent_item_returns, read_offered_items } from './agent_returns.ts'
@@ -28,7 +27,6 @@ type RecallContext = Readonly<{
   client: SuiGrpcClient
   sign_transaction: TransactionSigner
   pins?: Pins
-  transaction_storage?: TransactionStorage | null
   owner_sdk?: ReturnType<typeof SDK>
   owner_kiosk_cap?: KioskCapLoader
 }>
@@ -51,7 +49,6 @@ const recall_sdk = (options: RecallContext, identity: ReturnType<typeof owner_ag
     address: identity.address,
     sign_transaction,
     pins: options.pins,
-    transaction_storage: options.transaction_storage,
   })
 }
 

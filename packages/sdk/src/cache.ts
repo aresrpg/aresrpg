@@ -66,8 +66,6 @@ export type Receipt = {
   Transaction?: {
     digest?: string
     checkpoint?: string | null
-    /** The epoch the transaction executed in. */
-    epoch?: string | null
     effects?: Effects
     objectTypes?: Record<string, string>
     events?: unknown
@@ -75,7 +73,6 @@ export type Receipt = {
   FailedTransaction?: {
     digest?: string
     checkpoint?: string | null
-    epoch?: string | null
     effects?: Effects
     objectTypes?: Record<string, string>
     events?: unknown
@@ -215,6 +212,13 @@ const absorb_change = (cache: ResolutionCache, change: ChangedObject): void => {
   const shared_version = shared_version_of(outputOwner)
   if (shared_version !== undefined) absorb_shared(cache, object_id, shared_version, outputVersion, outputDigest)
   else absorb_owned(cache, object_id, outputVersion, outputDigest)
+}
+
+/** A sent transaction that brought no receipt may have consumed the owned inputs it named: their cached
+ *  versions are in doubt, so they leave and the next build reads them from the chain again. */
+export const forget_owned = (cache: ResolutionCache, object_ids: readonly string[]): ResolutionCache => {
+  for (const object_id of object_ids) cache.owned.delete(normalizeSuiObjectId(object_id))
+  return cache
 }
 
 /** The one write door: fold a transaction result's changed objects into the cache. Stale

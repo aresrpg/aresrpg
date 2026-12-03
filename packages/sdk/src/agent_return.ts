@@ -41,13 +41,11 @@ type ReturnContext = AgentReturnOptions &
     owner_kiosk_cap: KioskCapLoader
   }>
 
-/** One bounded owner operation. Existing caps and custody are the resume state; the SDK journal owns uncertainty. */
+/** One bounded owner operation. Existing caps and custody are the resume state. */
 export const return_agent_assets = async (context: ReturnContext): Promise<void> => {
   const { sdk, owner_sdk, client, agent, owner, before_sign, guard, read_projection } = context
   before_sign()
   await guard()
-  if ((await Promise.all([sdk.recover_pending_transaction(), owner_sdk.recover_pending_transaction()])).some(Boolean))
-    throw new Error('[sdk] previous transaction recovered; reload before continuing the return')
   const kiosk_cap: KioskCapLoader = async (id) => {
     const caps = await read_personal_kiosks(sdk, agent)
     return (id ? caps.find(({ kioskId }) => kioskId === id) : caps[0]) ?? null

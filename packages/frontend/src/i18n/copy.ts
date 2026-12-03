@@ -151,7 +151,6 @@ export type AppCopy = Readonly<{
   game_maintenance_body: string
   gas_budget_toast: string
   transaction_unknown_toast: string
-  transaction_recovered_toast: string
   game_paused_toast: string
   movement_sync_toast: string
   fight_path_changed_toast: string

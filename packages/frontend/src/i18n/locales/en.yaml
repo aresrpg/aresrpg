@@ -211,8 +211,7 @@ trade_panel:
   recover_notice: Recover your complete offer in one wallet transaction.
   waiting_counterparty: Your side is complete. Waiting for the counterparty.
   finalizing: Finalizing…
-transaction_unknown_toast: Your last action is still being checked. Further transactions are blocked until its outcome is known.
-transaction_recovered_toast: Your previous transaction was found. Refresh to see its result before choosing your next action.
+transaction_unknown_toast: Your last action was not confirmed. Check your balance and items before you act again.
 world_hud:
   crew_talk: 'Talk to Blast Girl'
   crew_talk_touch: 'Talk to Blast Girl'
@@ -2357,8 +2356,7 @@ kares_page:
   error_funds: 'There are not enough funds for this action and its fees.'
   error_connection: 'The connection failed. Please check your connection and try again.'
   error_session: 'The wallet session is unavailable. Please connect again.'
-  error_unknown: 'Your last action is still being checked. Further transactions are blocked until its outcome is known.'
-  error_recovered: 'Your previous transaction was found. Refresh to see its result before choosing your next action.'
+  error_unknown: 'Your last action was not confirmed. Check your balance and items before you act again.'
 
 leaderboard_page:
   profile_title: 'Player profile'

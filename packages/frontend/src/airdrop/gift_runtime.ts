@@ -36,7 +36,7 @@ type GiftRuntimeOptions = Readonly<{
 
 const failure_code = (error: unknown): string => {
   if (error instanceof GiftError) return error.code
-  if (error instanceof Error && /outcome unknown|previous transaction/.test(error.message)) return 'uncertain'
+  if (error instanceof Error && /outcome unknown/.test(error.message)) return 'uncertain'
   return 'unavailable'
 }
 
@@ -67,12 +67,6 @@ export const create_gift_runtime = ({
     }
     const check = async (state: GiftState): Promise<GiftResult> => {
       const wallet = require_wallet(state)
-      // The shared SDK owns uncertain submissions. Reload its session after it accepts a receipt.
-      if (await wallet.gift(policy).recover()) {
-        const restored = await account.restore()
-        if (!restored) throw new GiftError('unauthorized')
-        return connected(restored, state.task!.advance)
-      }
       let proof = state.status?.proof ?? null
       if (!state.status && link && !state.skip_link) {
         const card = await wallet.inspect_giftcard_link(link)

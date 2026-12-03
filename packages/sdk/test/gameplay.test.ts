@@ -44,7 +44,7 @@ const session = (
   options: Parameters<typeof fake_client>[0] = {}
 ) => {
   const client = fake_client({ events, gas_used: sample_gas, ...options })
-  return { client, sdk: SDK({ client, signer, pins: game_pins, transaction_storage: null }) }
+  return { client, sdk: SDK({ client, signer, pins: game_pins }) }
 }
 const game_calls = (client: FakeClient, index: number) =>
   Transaction.from(client.calls.submitted[index]!)

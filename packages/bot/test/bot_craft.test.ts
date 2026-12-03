@@ -367,7 +367,6 @@ describe('profession sdk', () => {
         network: 'mainnet',
         pins: session_pins,
         address: f.bot.address,
-        transaction_storage: null,
         transaction_journal: journal,
         sign_transaction: create_agent_transaction_signer(identity, member.sign_transaction),
       })

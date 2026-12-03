@@ -214,8 +214,7 @@ trade_panel:
   recover_notice: Thu hồi toàn bộ đề nghị trong một giao dịch ví.
   waiting_counterparty: Phía bạn đã hoàn tất. Đang chờ đối tác.
   finalizing: Đang hoàn tất…
-transaction_unknown_toast: Thao tác trước vẫn đang được kiểm tra. Giao dịch tiếp theo bị chặn cho đến khi biết kết quả.
-transaction_recovered_toast: Đã tìm thấy giao dịch trước. Hãy tải lại để xem kết quả trước khi chọn thao tác tiếp theo.
+transaction_unknown_toast: Thao tác gần nhất chưa được xác nhận. Hãy kiểm tra số dư và vật phẩm trước khi thao tác lại.
 world_hud:
   crew_talk: 'Nói chuyện với Blast Girl'
   crew_talk_touch: 'Nói chuyện với Blast Girl'
@@ -2347,8 +2346,7 @@ kares_page:
   error_funds: Không đủ tiền cho thao tác và phí.
   error_connection: Kết nối thất bại. Kiểm tra mạng rồi thử lại.
   error_session: Phiên ví không khả dụng. Hãy kết nối lại.
-  error_unknown: Thao tác trước vẫn đang được kiểm tra. Giao dịch tiếp theo bị chặn cho đến khi biết kết quả.
-  error_recovered: Đã tìm thấy giao dịch trước. Hãy tải lại để xem kết quả trước khi chọn thao tác tiếp theo.
+  error_unknown: 'Thao tác gần nhất chưa được xác nhận. Hãy kiểm tra số dư và vật phẩm trước khi thao tác lại.'
 leaderboard_page:
   profile_title: 'Hồ sơ người chơi'
   profile_jobs: 'Cấp nghề cao nhất trên tất cả nhân vật'

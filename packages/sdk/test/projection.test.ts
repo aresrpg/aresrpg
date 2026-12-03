@@ -106,7 +106,7 @@ test('the parser reads every public door, refuses what it cannot project, and th
 })
 
 const game = () => {
-  const sdk = SDK({ client: fake_client(), signer, pins, transaction_storage: null })
+  const sdk = SDK({ client: fake_client(), signer, pins })
   absorb_receipt(sdk.cache, {
     effects: {
       changedObjects: [
@@ -153,7 +153,6 @@ test('the resolver law: pinned header, pre-resolved inputs, unknown ids and miss
   const unpinned = SDK({
     client: fake_client(),
     pins: { ...pins, version: { id: null, shared_version: null } },
-    transaction_storage: null,
   })
   absorb_receipt(unpinned.cache, { effects: { changedObjects: [shared_row(id(11)), changed(id(13), '5')] } })
   expect(() => unpinned.doors.raise_stat(unpinned.tx(), { ...stat, kiosk: id(11) })).toThrow(/missing pin "version"/)
@@ -185,7 +184,7 @@ test('hot potatoes chain through results and a drafted turn ends with its termin
   ]
   const client = fake_client({ events, gas_used: sample_gas })
   const turn_pins = { ...pins, content_root: { id: id(40), shared_version: '1' }, seed_package_original: id(41) }
-  const fighter = SDK({ client, signer, pins: turn_pins, transaction_storage: null })
+  const fighter = SDK({ client, signer, pins: turn_pins })
   const actions = fight_actions(fighter, { kiosk_cap: async () => null })
   expect(
     await actions.commit_turn({

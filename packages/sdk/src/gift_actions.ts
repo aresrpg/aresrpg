@@ -47,7 +47,6 @@ export const create_gift_actions =
         if (claimed?.giftcard.id !== proof.giftcard) throw new GiftError('ineligible')
         return { stage: 'voucher', proof }
       },
-      recover: sdk.recover_pending_transaction,
     })
 
 export type GiftActions = ReturnType<ReturnType<typeof create_gift_actions>>

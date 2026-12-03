@@ -27,7 +27,6 @@ import {
   pre_submission_version_race,
   transaction_failure_kind,
 } from '../src/transaction_error.ts'
-import { transaction_expiry } from '../src/transaction_execution.ts'
 import { create_wallet_binding } from '../src/wallet_standard.ts'
 
 import {
@@ -45,7 +44,7 @@ import {
 const pins = { ...base_pins, math_package: id(2) }
 
 const game = async (client: FakeClient) => {
-  const sdk = SDK({ client, signer, pins, transaction_storage: null })
+  const sdk = SDK({ client, signer, pins })
   await sdk.hydrate([id(11)])
   absorb_receipt(sdk.cache, { Transaction: { effects: { changedObjects: [changed(id(13), '5')] } } })
   return sdk
@@ -60,7 +59,6 @@ const wallet_sdk = (client: FakeClient, refuse: () => Error | null = () => null)
     address: id(99),
     client,
     pins,
-    transaction_storage: null,
     sign_transaction: async () => {
       wallet.signatures += 1
       const refusal = refuse()
@@ -117,8 +115,6 @@ test('a refused simulation never signs, submits or reports, whichever branch car
     await racing.execute(raise_stat(racing))
     script.failures = 1
     await racing.execute(raise_stat(racing))
-    // A first write knows no epoch and has no end; the next one ends one epoch after its predecessor's receipt.
-    expect(behind.calls.submitted.map(transaction_expiry)).toEqual([undefined, 2])
     expect(behind.calls.executions).toBe(2)
     // A node that stays behind is still one honest refusal.
     script.failures = 2
@@ -134,7 +130,6 @@ test('a refused simulation never signs, submits or reports, whichever branch car
     client: sui_transport(new SuiGraphQLClient({ network: 'testnet', url: 'https://unused.invalid' })),
     address: id(99),
     pins: {},
-    transaction_storage: null,
   })
   await expect(graphql.execute(graphql.tx())).rejects.toThrow('writes require a gRPC client')
 })
@@ -172,7 +167,7 @@ test('a green simulation submits the same bytes once and the receipt feeds cache
 
 test('an executed failure is terminal: its digest is exposed and nothing retries it', async () => {
   const client = fake_client({ execution_ok: false })
-  const sdk = SDK({ client, signer, pins, transaction_storage: null })
+  const sdk = SDK({ client, signer, pins })
   const error = await sdk.execute(transfer_gas(sdk)).catch((failure: unknown) => failure)
   expect(String(error)).toMatch(/transaction \S+ failed on-chain.*scribe locked/)
   expect(pre_submission_failure(error)).toBe(false)
@@ -268,6 +263,19 @@ test('the resolver owns gas: fixed ceiling or estimate, never a receipt-pinned c
   expect(display_only.spent_24h()).toBe(0n)
 })
 
+test('a send that brings no receipt forgets the versions of the owned objects it named', async () => {
+  // The transaction may have executed and consumed them. A cache that kept the old versions made every
+  // later action that reads them fail before signing, until the page was reloaded.
+  const client = fake_client()
+  const sdk = await game(client)
+  expect(sdk.ref(id(13))?.version).toBe('5')
+  client.core.executeTransaction = async () => {
+    throw new Error('response lost')
+  }
+  await expect(sdk.execute(raise_stat(sdk))).rejects.toThrow('outcome unknown')
+  expect([sdk.ref(id(13)), sdk.ref(id(50)), sdk.is_transaction_idle()]).toEqual([undefined, undefined, true])
+})
+
 test('a kiosk transaction names its personal cap by version, so a node behind it cannot choose an older one', async () => {
   // The kiosk library names the cap by id alone and lets the resolving node choose its version. A node one
   // transaction behind chose the consumed one, the validators refused it, and the tab stayed blocked.
@@ -339,7 +347,6 @@ test('one real gRPC resolver round per write: one checked simulation, then the s
       client: sui_transport(client),
       address: signer.toSuiAddress(),
       pins,
-      transaction_storage: null,
       sign_transaction: async (tx) => {
         expect(tx.getData().gasData.payment).toEqual(gas_coins)
         signed.push(await tx.build())
@@ -504,7 +511,7 @@ test('an Enoki session that is missing or expired can never open a signing popup
 test('one lane serializes submissions and blocks a pre-resolved write until its predecessor is visible', async () => {
   const gate = Promise.withResolvers<void>()
   const serial = fake_client({ execution_gate: gate.promise })
-  const sdk = SDK({ client: serial, signer, pins, transaction_storage: null })
+  const sdk = SDK({ client: serial, signer, pins })
   const submissions = Promise.all([sdk.execute(transfer_gas(sdk)), sdk.execute(transfer_gas(sdk))])
   while (serial.calls.executions === 0) await Promise.resolve()
   expect(serial.calls.executions).toBe(1)
@@ -531,7 +538,7 @@ test('one lane serializes submissions and blocks a pre-resolved write until its 
 
 test('hydration reads only what the cache lacks and absence stays data', async () => {
   const client = fake_client({ lag: new Map([[id(77), 99]]), owned_versions: new Map([[id(79), ['4']]]) })
-  const sdk = SDK({ address: id(99), client, pins, transaction_storage: null })
+  const sdk = SDK({ address: id(99), client, pins })
   await sdk.hydrate(Array.from({ length: 21 }, (_, index) => id(index + 100)))
   absorb_receipt(sdk.cache, { Transaction: { effects: { changedObjects: [changed(id(79), '5')] } } })
   await sdk.hydrate_unknown([id(77), id(79), id(100)])

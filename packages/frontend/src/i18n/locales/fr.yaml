@@ -211,8 +211,7 @@ trade_panel:
   recover_notice: Récupérez toute votre offre en une transaction.
   waiting_counterparty: Votre côté est terminé. En attente de l'autre joueur.
   finalizing: Finalisation…
-transaction_unknown_toast: Votre dernière action est encore en cours de vérification. Les transactions suivantes sont bloquées tant que son résultat reste inconnu.
-transaction_recovered_toast: Votre transaction précédente a été retrouvée. Actualisez pour voir son résultat avant de choisir votre prochaine action.
+transaction_unknown_toast: "Votre dernière action n'a pas été confirmée. Vérifiez votre solde et vos objets avant d'agir à nouveau."
 world_hud:
   crew_talk: 'Parler à Blast Girl'
   crew_talk_touch: 'Parler à Blast Girl'
@@ -2354,8 +2353,7 @@ kares_page:
   error_funds: 'Le solde ne suffit pas pour cette action et ses frais.'
   error_connection: 'La connexion a échoué. Vérifiez votre connexion et réessayez.'
   error_session: 'La session du portefeuille est indisponible. Reconnectez-vous.'
-  error_unknown: 'Votre dernière action est encore en cours de vérification. Les transactions suivantes sont bloquées tant que son résultat reste inconnu.'
-  error_recovered: 'Votre transaction précédente a été retrouvée. Actualisez pour voir son résultat avant de choisir votre prochaine action.'
+  error_unknown: "Votre dernière action n'a pas été confirmée. Vérifiez votre solde et vos objets avant d'agir à nouveau."
 
 leaderboard_page:
   profile_title: 'Profil du joueur'

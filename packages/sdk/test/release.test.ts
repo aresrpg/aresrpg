@@ -67,7 +67,6 @@ const armed = (existing: Readonly<Record<string, never>> = {}) => {
     address: id(99),
     network: 'testnet',
     pins: seed_pins,
-    transaction_storage: null,
     sign_transaction: async (tx) => ({ bytes: await tx.build(), signature: '' }),
   })
   sdk.cache.owned.set(ADMIN_CAP, { objectId: ADMIN_CAP, version: '1', digest })

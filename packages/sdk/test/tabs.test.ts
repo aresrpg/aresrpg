@@ -8,11 +8,7 @@ import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519'
 import type { TransactionPlugin } from '@mysten/sui/transactions'
 
 import { SDK, type SuiTransport } from '../src/client.ts'
-import {
-  browser_transaction_lock,
-  browser_transaction_storage,
-  type TransactionLock,
-} from '../src/transaction_execution.ts'
+import { browser_transaction_lock, type TransactionLock } from '../src/transaction_execution.ts'
 
 import { fake_client, memory_storage, pins, signer } from './helpers/transport.ts'
 
@@ -116,7 +112,6 @@ test('two tabs of one account never overlap; the waiting tab resolves gas only a
     other_network.sdk.execute(other_network.sdk.tx()),
   ])
   expect([locks.holder(account_key), b.client.calls.resolutions]).toEqual(['A', 0])
-  expect(a.session.values.get(account_key)).toContain('"phase":"submitted"')
   expect([a.sdk, b.sdk, idle.sdk].map((tab) => tab.is_transaction_idle())).toEqual([false, false, true])
   gate.resolve()
   await Promise.all([first, second])
@@ -134,31 +129,21 @@ test('two tabs of one account never overlap; the waiting tab resolves gas only a
   expect([a.session.values.size, b.session.values.size]).toEqual([0, 0])
 })
 
-test('a tab’s uncertain submission blocks only that tab; a host without Web Locks keeps tab storage', async () => {
+test('a send with no receipt blocks no tab, not even its own; a host without Web Locks still serializes', async () => {
   const locks = lock_manager()
   const a = browser_tab('A', locks, { lost: true })
   const b = browser_tab('B', locks)
   await expect(a.sdk.execute(a.sdk.tx())).rejects.toThrow('outcome unknown')
-  expect([locks.holder(account_key), [...a.session.values.keys()]]).toEqual([null, [account_key]])
+  // Nothing is stored and the lock is free: the other tab, and this one, act again at once.
+  expect([locks.holder(account_key), a.session.values.size, a.sdk.is_transaction_idle()]).toEqual([null, 0, true])
   await b.sdk.execute(b.sdk.tx())
-  expect([
-    b.client.calls.executions,
-    b.client.calls.visibility_waits,
-    b.session.reads.every((value) => value === null),
-  ]).toEqual([1, [], true])
+  expect([b.client.calls.executions, b.client.calls.visibility_waits]).toEqual([1, []])
   await expect(a.sdk.execute(a.sdk.tx())).rejects.toThrow('outcome unknown')
-  expect([a.sdk.is_transaction_idle(), b.sdk.is_transaction_idle(), new Set(locks.names).size]).toEqual([
-    false,
-    true,
-    1,
-  ])
+  expect([locks.timeline.filter((step) => step === 'A:execute').length, new Set(locks.names).size]).toEqual([2, 1])
 
-  expect([browser_transaction_lock(), browser_transaction_storage()]).toEqual([null, null])
-  const session = memory_storage()
+  expect(browser_transaction_lock()).toBeNull()
   const lost = tab_client('F', [], { lost: true })
-  const sdk = with_window({ navigator: {}, sessionStorage: session }, () =>
-    SDK({ client: lost.transport, signer, network: 'testnet', pins })
-  )
+  const sdk = with_window({ navigator: {} }, () => SDK({ client: lost.transport, signer, network: 'testnet', pins }))
   await expect(sdk.execute(sdk.tx())).rejects.toThrow('outcome unknown')
-  expect([[...session.values.keys()], sdk.is_transaction_idle()]).toEqual([[account_key], false])
+  expect(sdk.is_transaction_idle()).toBe(true)
 })

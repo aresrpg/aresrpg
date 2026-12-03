@@ -25,7 +25,7 @@ const game_pins = { ...pins, package_original: id(1), kiosk_package: id(20) }
 const kiosk_cap = (): KioskOwnerCap => ({ objectId: id(300), kioskId: id(4), isPersonal: true, version: '1', digest })
 const game = (client: FakeClient = fake_client()) => ({
   client,
-  sdk: SDK({ client, signer, pins: game_pins, transaction_storage: null }),
+  sdk: SDK({ client, signer, pins: game_pins }),
 })
 const targets = (tx: Transaction) =>
   tx.getData().commands.flatMap(({ MoveCall }) => (MoveCall ? [`${MoveCall.module}::${MoveCall.function}`] : []))

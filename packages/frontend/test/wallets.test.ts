@@ -233,7 +233,6 @@ test('a printed card is claimed on the gift page alone: arrival, sign-in, claim,
       return chain.claimed ? null : card
     },
     gift: () => ({
-      recover: async () => false,
       status: async (proof: GiftStatus['proof']) => {
         reads.push('status')
         // Without a proof the SDK looks in the account; this one holds no other gift.

@@ -3,7 +3,6 @@
 
 export type ErrorCopy = Readonly<{
   error_unknown: string
-  error_recovered: string
   error_generic: string
   error_rejected: string
   error_funds: string
@@ -19,7 +18,6 @@ export const localized_error = (message: string, cause?: unknown): Error =>
 
 const ERROR_RULES = [
   [/^\[sdk\] transaction outcome unknown:/, 'error_unknown'],
-  [/^\[sdk\] previous transaction recovered/, 'error_recovered'],
   [/rejected|denied|cancelled|canceled/i, 'error_rejected'],
   [/insufficient|not enough|gas coin|gas balance|no valid gas/i, 'error_funds'],
   [/session|no account|wallet.*unavailable|not authorized|no longer authorized/i, 'error_session'],

@@ -7,6 +7,7 @@ import { SuiGraphQLClient, isSuiGraphQLClient } from '@mysten/sui/graphql'
 import { SuiGrpcClient } from '@mysten/sui/grpc'
 import {
   Transaction,
+  TransactionDataBuilder,
   type TransactionArgument,
   type TransactionObjectArgument,
   type TransactionPlugin,
@@ -21,6 +22,7 @@ import {
   create_cache,
   absorb_receipt,
   absorb_object,
+  forget_owned,
   owned_ref,
   receipt_digest,
   shared_ref,
@@ -38,7 +40,6 @@ import {
   RESPONSE_TIMEOUT_MS,
   type ExecutionCore,
   type TransactionLock,
-  type TransactionStorage,
   type TransactionJournal,
 } from './transaction_execution.ts'
 import { pre_submission_version_race, transaction_resolution_error } from './transaction_error.ts'
@@ -67,9 +68,6 @@ export interface SuiTransport {
     getBalance: (input: { owner: string; coinType?: string }) => Promise<{
       balance: { balance: string | bigint; addressBalance?: string | bigint; coinBalance?: string | bigint }
     }>
-    getCurrentSystemState: () => Promise<{
-      systemState: { epoch: string; referenceGasPrice: string }
-    }>
     getChainIdentifier: () => Promise<{ chainIdentifier: string }>
     getReferenceGasPrice: () => Promise<{ referenceGasPrice: string | bigint }>
     listCoins: (input: { owner: string; coinType?: string; limit?: number; cursor?: string | null }) => Promise<{
@@ -90,9 +88,6 @@ export interface SuiTransport {
 
 /** Upstream GraphQL and gRPC clients expose the same Core methods through distinct nominal types.
  * Keep that compatibility assertion at this one boundary so callers stay structurally checked. */
-/** How long the epoch of a receipt is trusted to end a later transaction: far less than one epoch. */
-const EPOCH_TRUST_MS = 60 * 60 * 1_000
-
 export const sui_transport = (client: SuiGraphQLClient | SuiGrpcClient): SuiTransport =>
   client as unknown as SuiTransport
 
@@ -140,7 +135,6 @@ export type SdkOptions = {
   /** optional explicit budget in MIST; `'estimate'` lets the Sui resolver price the
    *  transaction itself (variable-cost batches); otherwise the game-door default applies */
   gas_budget?: bigint | 'estimate'
-  transaction_storage?: TransactionStorage | null
   /** orders this account's lane; defaults to the browser's Web Locks across tabs, else an in-memory FIFO */
   transaction_lock?: TransactionLock
   transaction_journal?: TransactionJournal
@@ -162,7 +156,6 @@ export function SDK({
   rpc_url,
   pins: supplied_pins,
   gas_budget,
-  transaction_storage,
   transaction_lock,
   transaction_journal,
 }: SdkOptions = {}) {
@@ -337,18 +330,6 @@ export function SDK({
     return error ?? JSON.stringify('unknown')
   }
 
-  const current_epoch = async (): Promise<number> =>
-    Number((await sui_client.core.getCurrentSystemState()).systemState.epoch)
-  // The epoch of this lane's last receipt. For an hour it is at most one epoch old, which the margin of one
-  // epoch in the expiry covers; an older reading is not trusted.
-  let seen_epoch: Readonly<{ epoch: number; at_ms: number }> | null = null
-  const fresh_epoch = (): number | null =>
-    seen_epoch && Date.now() - seen_epoch.at_ms < EPOCH_TRUST_MS ? seen_epoch.epoch : null
-  const remember_epoch = (receipt: Receipt): void => {
-    const epoch = Number((receipt?.Transaction ?? receipt?.FailedTransaction)?.epoch ?? Number.NaN)
-    if (Number.isSafeInteger(epoch)) seen_epoch = { epoch, at_ms: Date.now() }
-  }
-
   // The resolver selects gas and simulates before signing; never pin gas from a prior receipt.
   // Executed failures never retry. Variable-cost actions opt into the resolver's estimated budget.
   const prepare_transaction = async (
@@ -361,13 +342,6 @@ export function SDK({
     try {
       // Nothing is signed or sent yet: a node that never answers ends here, and the caller may try again.
       await bounded_request(() => tx.build({ client: sui_client as never }), RESPONSE_TIMEOUT_MS)
-      // A transaction gets an end, unless the resolver already gave it one: if it never executes, it stops
-      // being a possibility and its lane is released instead of blocked for good. The epoch comes from this
-      // lane's own receipts, so a write stays one round; without a fresh one the transaction has no end.
-      const { expiration } = tx.getData()
-      const last_epoch = fresh_epoch()
-      if ((!expiration || expiration.$kind === 'None') && last_epoch !== null)
-        tx.setExpiration({ Epoch: last_epoch + 1 })
     } catch (error) {
       throw transaction_resolution_error(error)
     }
@@ -381,10 +355,8 @@ export function SDK({
   const execution = create_transaction_execution({
     core: sui_client.core,
     key: `aresrpg:transaction:${network}:${sender}`,
-    storage: transaction_storage,
     lock: transaction_lock,
     journal: transaction_journal,
-    current_epoch,
     on_receipt: (receipt, gas_scope, gas_payer = sender ?? undefined) => {
       log_transaction_receipt(receipt)
       if (gas_payer === sender) {
@@ -393,7 +365,6 @@ export function SDK({
       }
       if (sender) balance.invalidate(sender)
       absorb_receipt(cache, receipt)
-      remember_epoch(receipt)
       remember_created_kiosk(receipt)
       const execution: TransactionExecution = {
         digest: receipt_digest(receipt),
@@ -409,13 +380,25 @@ export function SDK({
       }
     },
   })
+  /** Every owned object the signed bytes name: their inputs and their gas coins. */
+  const owned_inputs = (raw: Uint8Array): readonly string[] => {
+    const { inputs, gasData } = TransactionDataBuilder.fromBytes(raw)
+    return [
+      ...inputs.flatMap((input) => input.Object?.ImmOrOwnedObject?.objectId ?? []),
+      ...(gasData.payment ?? []).map(({ objectId }) => objectId),
+    ]
+  }
   const execute_signed = async (
     bytes: string | Uint8Array,
     signature: string,
     options: { include?: object; gas_scope?: string } = {}
   ) => {
     const raw = typeof bytes === 'string' ? fromBase64(bytes) : bytes
-    const receipt = await execution.submit(raw, [signature], options)
+    const receipt = await execution.submit(raw, [signature], options).catch((error: unknown) => {
+      // No receipt: whether the owned inputs were consumed is not known here, so their versions are read again.
+      forget_owned(cache, owned_inputs(raw))
+      throw error
+    })
     const failure = failure_of(receipt)
     if (failure !== null) {
       throw new Error(`[sdk] transaction ${receipt_digest(receipt)} failed on-chain: ${failure}`)

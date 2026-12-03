@@ -557,7 +557,7 @@ describe('market', () => {
         },
       },
     } as unknown as SuiTransport
-    const sdk = SDK({ client, pins, signer: new Ed25519Keypair(), transaction_storage: null })
+    const sdk = SDK({ client, pins, signer: new Ed25519Keypair() })
     await execute_gameplay({
       ...context,
       sdk: {

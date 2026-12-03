@@ -8,7 +8,6 @@ import { error_message, error_text } from './error_text.ts'
 
 export type FailureCopyKey =
   | 'transaction_unknown_toast'
-  | 'transaction_recovered_toast'
   | 'game_paused_toast'
   | 'gas_budget_toast'
   | 'movement_sync_toast'
@@ -29,7 +28,6 @@ const ABORT_FAILURES = Object.freeze([
 
 export const failure_copy_key = (message: string): FailureCopyKey | null => {
   if (message.startsWith('[sdk] transaction outcome unknown:')) return 'transaction_unknown_toast'
-  if (message.startsWith('[sdk] previous transaction recovered')) return 'transaction_recovered_toast'
   if (message.includes('::version::assert_latest')) return 'game_paused_toast'
   if (message.includes('gas budget exceeded') && pre_submission_failure(new Error(message))) return 'gas_budget_toast'
   if (world_travel_refusal(message)) return 'movement_sync_toast'

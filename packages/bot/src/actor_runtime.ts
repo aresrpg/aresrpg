@@ -126,7 +126,6 @@ export const create_actor_runtime = (options: ActorRuntimeOptions) => {
       ...options.sdk_options,
       network: 'mainnet',
       address: bot.address,
-      transaction_storage: null,
       transaction_journal: journal,
       sign_transaction: create_agent_transaction_signer(identity, async (bytes) => {
         await admit_signature()

@@ -211,8 +211,7 @@ trade_panel:
   recover_notice: 提示全体を1回の取引で回収します。
   waiting_counterparty: あなた側は完了しました。相手を待っています。
   finalizing: 完了中…
-transaction_unknown_toast: 前の操作を確認しています。結果が判明するまで、新しい取引は実行できません。
-transaction_recovered_toast: 前の取引が見つかりました。ページを更新して結果を確認してから、次の操作を選んでください。
+transaction_unknown_toast: 前の操作は確認されませんでした。次の操作の前に、残高とアイテムを確認してください。
 world_hud:
   crew_talk: 'Blast Girlと話す'
   crew_talk_touch: 'Blast Girlと話す'
@@ -2351,8 +2350,7 @@ kares_page:
   error_funds: 'この操作と手数料を支払う残高が不足しています。'
   error_connection: '接続に失敗しました。接続を確認して再度お試しください。'
   error_session: 'ウォレットのセッションが利用できません。再接続してください。'
-  error_unknown: '前の操作を確認しています。結果が判明するまで、新しい取引は実行できません。'
-  error_recovered: '前の取引が見つかりました。ページを更新して結果を確認してから、次の操作を選んでください。'
+  error_unknown: '前の操作は確認されませんでした。次の操作の前に、残高とアイテムを確認してください。'
 
 leaderboard_page:
   profile_title: 'プレイヤープロフィール'

@@ -211,8 +211,7 @@ trade_panel:
   recover_notice: Recupera toda tu oferta en una transacción.
   waiting_counterparty: Tu lado está completo. Esperando al otro jugador.
   finalizing: Finalizando…
-transaction_unknown_toast: Tu última acción sigue en comprobación. Las siguientes transacciones están bloqueadas hasta conocer su resultado.
-transaction_recovered_toast: Se encontró tu transacción anterior. Actualiza para ver su resultado antes de elegir tu próxima acción.
+transaction_unknown_toast: Tu última acción no se confirmó. Revisa tu saldo y tus objetos antes de actuar de nuevo.
 world_hud:
   crew_talk: 'Hablar con Blast Girl'
   crew_talk_touch: 'Hablar con Blast Girl'
@@ -2352,8 +2351,7 @@ kares_page:
   error_funds: 'No hay fondos suficientes para esta acción y sus comisiones.'
   error_connection: 'La conexión falló. Comprueba tu conexión e inténtalo de nuevo.'
   error_session: 'La sesión de la cartera no está disponible. Vuelve a conectarte.'
-  error_unknown: 'Tu última acción sigue en comprobación. Las siguientes transacciones están bloqueadas hasta conocer su resultado.'
-  error_recovered: 'Se encontró tu transacción anterior. Actualiza para ver su resultado antes de elegir tu próxima acción.'
+  error_unknown: 'Tu última acción no se confirmó. Revisa tu saldo y tus objetos antes de actuar de nuevo.'
 
 leaderboard_page:
   profile_title: 'Perfil del jugador'

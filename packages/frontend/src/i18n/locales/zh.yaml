@@ -214,8 +214,7 @@ trade_panel:
   recover_notice: 通过一笔钱包交易取回全部出价。
   waiting_counterparty: 你的一方已完成。正在等待对方。
   finalizing: 正在完成…
-transaction_unknown_toast: 上一项操作仍在核查。在结果明确前，后续交易已被阻止。
-transaction_recovered_toast: 已找到上一笔交易。请刷新查看结果，再选择下一项操作。
+transaction_unknown_toast: 你的上一次操作未获确认。请先检查余额和物品，再进行下一步操作。
 world_hud:
   crew_talk: '与 Blast Girl 交谈'
   crew_talk_touch: '与 Blast Girl 交谈'
@@ -2347,8 +2346,7 @@ kares_page:
   error_funds: 资金不足以支付此操作及其费用。
   error_connection: 连接失败。请检查网络后重试。
   error_session: 钱包会话不可用。请重新连接。
-  error_unknown: 上一项操作仍在核查。在结果明确前，后续交易已被阻止。
-  error_recovered: 已找到上一笔交易。请刷新查看结果，再选择下一项操作。
+  error_unknown: '你的上一次操作未获确认。请先检查余额和物品，再进行下一步操作。'
 leaderboard_page:
   profile_title: '玩家资料'
   profile_jobs: '所有角色的最高职业等级'

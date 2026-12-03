@@ -193,7 +193,6 @@ test('batches keep a character with its gear, offer before claim, and never resu
     client: fake_client(),
     address: id(9),
     pins: { ...pins, kiosk_package: id(20), package_original: id(1) },
-    transaction_storage: null,
   })
   for (const object_id of [id(111), id(112)])
     sdk.cache.owned.set(object_id, { objectId: object_id, version: '1', digest })
@@ -562,7 +561,6 @@ test('a reviewed transfer is simulated before signing and its confirmation is co
       client,
       signer: wallet,
       pins: { ...pins, kiosk_package: id(20), package_original: id(1) },
-      transaction_storage: null,
     })
     return agent_transfer_actions(sdk, {
       address,
