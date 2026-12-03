@@ -527,6 +527,12 @@ export const PacksSection = ({ copy, wallet }: Readonly<{ copy: AppCopy; wallet:
   const refusals = useMemo(() => ({ [PACK_POT_SHORT]: out_of_funds }), [out_of_funds])
   const finance = useFinance({ network: env.network, rpc_url: env.sui_rpc_url }, wallet, undefined, refusals)
   const { loaded, house } = useHouse(finance)
+  // One balance for the whole site: the session's, which the navbar shows. A sale's receipt reads it again.
+  const balance = useSiteStore(({ session }) => session.kares_balance)
+  const sale_digest = finance.state.digest
+  useEffect(() => {
+    if (sale_digest) dispatch_app({ type: 'wallet/refresh' })
+  }, [sale_digest])
   const [picked, pick] = useState<string | null>(null)
   const [buying, set_buying] = useState<number | null>(null)
   const tier = PACK_TIERS.find(({ item_type }) => item_type === picked) ?? PACK_TIERS[0]
@@ -550,7 +556,7 @@ export const PacksSection = ({ copy, wallet }: Readonly<{ copy: AppCopy; wallet:
             text={text}
             price={price}
             cost={cost}
-            balance={finance.state.balances?.kares_balance ?? null}
+            balance={balance}
             signed_in={wallet !== null}
             buy={set_buying}
           />

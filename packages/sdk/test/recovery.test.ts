@@ -10,6 +10,11 @@ import { Transaction, TransactionDataBuilder, type TransactionPlugin } from '@my
 
 import { SDK, type SuiTransport } from '../src/client.ts'
 import {
+  pre_submission_failure,
+  pre_submission_stale_owned_ref,
+  pre_submission_version_race,
+} from '../src/transaction_error.ts'
+import {
   create_transaction_execution,
   type SentTransaction,
   type TransactionJournal,
@@ -237,6 +242,45 @@ test('a browser sends the same signed bytes once more after a lost reply, from m
   sent.length = 0
   await expect(browser(0).before_next()).rejects.toThrow('outcome unknown')
   expect(sent).toEqual([])
+})
+
+test('validators that refuse a consumed input have not executed the transaction: the lane is free to rebuild', async () => {
+  // Mainnet, the owner's console on 2026-12-03 (transaction BbEM3RbC…): a card sale signed with the personal
+  // kiosk cap one version behind. The node answered both sends with this, and the tab stayed blocked.
+  const refusal =
+    'Transaction processing aborted (retriable with another submission). Non-retriable errors: [Transaction needs to be rebuilt because object 0x6135bedcb500e149b369d8a80171fe5a05007be6d988ce168b3b9ffae14e76f6 version 0x42cf9210 (GRjn3E7FS8TNbhRB96impkhN7vXJT2yFfniT9CQebpgc) is unavailable for consumption, current version: 0x42cf9211 { k#91c6f438.., k#a478cfe0.., k#b094f8e9.. } with 167 stake].'
+  const record = memory_storage()
+  const sent: Uint8Array[] = []
+  const refusing = (found: boolean) =>
+    lane(
+      {
+        executeTransaction: async ({ transaction }) => {
+          sent.push(transaction)
+          throw new Error(refusal)
+        },
+        waitForTransaction: async () => {
+          if (!found) throw new Error('not found')
+          return receipt
+        },
+      },
+      { storage: record }
+    )
+  const refused = refusing(false)
+  const error = await refused.submit(raw, ['signature']).then(
+    () => new Error('the submission resolved'),
+    (failure: unknown) => failure as Error
+  )
+  // Nothing executed and nothing can: the caller gets the refusal it may rebuild from, not an unknown outcome.
+  expect([
+    pre_submission_failure(error),
+    pre_submission_version_race(error),
+    pre_submission_stale_owned_ref(error),
+  ]).toEqual([true, true, true])
+  expect(error.message).toContain('unavailable for consumption')
+  expect([sent.length, record.getItem('testnet:alice'), refused.is_transaction_idle()]).toEqual([2, null, true])
+  await expect(refused.before_next()).resolves.toBe(false)
+  // If the digest is on chain after all, it is the receipt, never a rebuild.
+  expect(await refusing(true).submit(raw, ['signature'])).toBe(receipt)
 })
 
 test('an unknown outcome releases itself once its transaction can no longer execute, and only then', async () => {

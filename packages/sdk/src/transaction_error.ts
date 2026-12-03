@@ -43,11 +43,13 @@ export const pre_submission_version_race = (error: unknown): boolean => {
   return !message.includes('failed on-chain') && message.includes('NOT submitted') && stale_input
 }
 
+/** The reference this transaction named is older than the chain's: said by the resolving node before signing,
+ * or by the validators that refused the signed bytes. Either way nothing executed, and a fresh read rebuilds it. */
 export const pre_submission_stale_owned_ref = (error: unknown): boolean => {
   const message = readable_transaction_error(error)
-  const versions = message.match(
-    /provided version (?:doesn't|does not) match[^]*?provided:\s*(\d+)\s+actual:\s*(0x[\da-f]+|\d+)/i
-  )
+  const versions =
+    message.match(/provided version (?:doesn't|does not) match[^]*?provided:\s*(\d+)\s+actual:\s*(0x[\da-f]+|\d+)/i) ??
+    message.match(/version (0x[\da-f]+|\d+) [^]*?is unavailable for consumption, current version: (0x[\da-f]+|\d+)/i)
   return (
     !message.includes('failed on-chain') &&
     message.includes('NOT submitted') &&

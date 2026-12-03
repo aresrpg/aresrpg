@@ -20,12 +20,20 @@ import type { Receipt } from './cache.ts'
  *     doors.equip_item(tx, { kiosk, cap: kiosk_cap, ... })
  *   })
  */
+/** The kiosk library names the cap by id alone, which leaves its version to the resolving node: a node one
+ * transaction behind chooses a consumed version, and the validators then refuse the signed transaction.
+ * Naming the cap by its full reference first makes the library's own input resolve to that one. */
+const pin_cap = (tx: Transaction, cap: KioskOwnerCap): void => {
+  if (cap.version && cap.digest) tx.objectRef({ objectId: cap.objectId, version: cap.version, digest: cap.digest })
+}
+
 export const with_kiosk = <T>(
   tx: Transaction,
   kiosk_client: KioskClient,
   cap: KioskOwnerCap,
   compose: (kiosk: TransactionObjectArgument, kiosk_cap: TransactionObjectArgument, ktx: KioskTransaction) => T
 ): T => {
+  pin_cap(tx, cap)
   const ktx = new KioskTransaction({ transaction: tx, kioskClient: kiosk_client, cap })
   const result = compose(ktx.getKiosk(), ktx.getKioskCap(), ktx)
   ktx.finalize()
@@ -42,6 +50,7 @@ export const with_personal_kiosk = <T>(
   compose: (kiosk: TransactionObjectArgument, kiosk_cap: TransactionObjectArgument, ktx: KioskTransaction) => T
 ): T => {
   if (cap && !cap.isPersonal) throw new Error('Game custody requires a personal kiosk.')
+  if (cap) pin_cap(tx, cap)
   const ktx = new KioskTransaction({ transaction: tx, kioskClient: kiosk_client, ...(cap ? { cap } : {}) })
   if (!cap) ktx.createPersonal(true)
   const result = compose(ktx.getKiosk(), ktx.getKioskCap(), ktx)

@@ -268,6 +268,20 @@ test('the resolver owns gas: fixed ceiling or estimate, never a receipt-pinned c
   expect(display_only.spent_24h()).toBe(0n)
 })
 
+test('a kiosk transaction names its personal cap by version, so a node behind it cannot choose an older one', async () => {
+  // The kiosk library names the cap by id alone and lets the resolving node choose its version. A node one
+  // transaction behind chose the consumed one, the validators refused it, and the tab stayed blocked.
+  const sdk = await game(fake_client())
+  const cap = { objectId: id(300), kioskId: id(11), isPersonal: true, version: '9', digest }
+  for (const compose of [sdk.with_owner_kiosk, sdk.with_personal_kiosk]) {
+    const tx = sdk.tx()
+    compose(tx, cap, () => undefined)
+    const named = tx.getData().inputs.flatMap((input) => input.Object?.ImmOrOwnedObject ?? [])
+    expect(named).toContainEqual({ objectId: id(300), version: '9', digest })
+    expect(tx.getData().inputs.some((input) => input.UnresolvedObject?.objectId === id(300))).toBe(false)
+  }
+})
+
 test('one real gRPC resolver round per write: one checked simulation, then the signer', async () => {
   for (const payment of ['coin', 'balance', 'estimated', 'refused'] as const) {
     const estimated = payment === 'estimated'

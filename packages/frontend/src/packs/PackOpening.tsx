@@ -9,6 +9,7 @@ import type { BoxResult } from '../characters/BoxRevealCell.tsx'
 import { mob_icon } from '../content/assets.ts'
 import { copy_text, type AppCopy } from '../i18n/copy.ts'
 import { useNumbers } from '../i18n/useNumbers.ts'
+import { dispatch_app } from '../store.ts'
 
 import { card_stats, GRADE_MOB, price_of, rarest_card, type PackTier } from './model.ts'
 import { PackStage } from './stage/PackStage.tsx'
@@ -56,10 +57,16 @@ const PackOpening = ({
       count={count}
       copy={copy}
       close={close}
-      open={async (session) =>
-        (await session.packs.buy_packs({ tier_item_type: tier.item_type, count, max_total: cost * BigInt(count) }))
-          .rolls
-      }
+      open={async (session) => {
+        const { rolls } = await session.packs.buy_packs({
+          tier_item_type: tier.item_type,
+          count,
+          max_total: cost * BigInt(count),
+        })
+        // The purchase spent KARES: the one balance every surface reads is read again now.
+        dispatch_app({ type: 'wallet/refresh' })
+        return rolls
+      }}
       act={act}
       worth={(item_type) => {
         const back = price_of(house.cards, item_type)

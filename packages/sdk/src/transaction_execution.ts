@@ -5,6 +5,7 @@ import { TransactionDataBuilder } from '@mysten/sui/transactions'
 import { isValidTransactionDigest } from '@mysten/sui/utils'
 
 import { receipt_digest, type Receipt } from './cache.ts'
+import { transaction_resolution_error } from './transaction_error.ts'
 
 export type ReceiptOptions = Readonly<{ include?: object; gas_scope?: string; gas_payer?: string }>
 export type PendingTransaction = ReceiptOptions &
@@ -111,6 +112,17 @@ export const transaction_expiry = (raw: Uint8Array): number | undefined => {
   } catch {
     return undefined
   }
+}
+
+/** How long the digest is looked for after validators refused a consumed input, before that refusal is final. */
+const CONSUMED_INPUT_CHECK_MS = 5_000
+/** What validators answer when an owned input of the signed transaction was already consumed: its version is
+ * gone for good, so those bytes can never execute. Null for every other answer. */
+export const consumed_input_refusal = (refused: unknown): string | null => {
+  const message = refused instanceof Error ? refused.message : typeof refused === 'string' ? refused : ''
+  return /needs to be rebuilt because object \S+ version \S+ .*is unavailable for consumption/i.test(message)
+    ? message
+    : null
 }
 
 const decode_pending = (source: string): PendingTransaction => {
@@ -241,15 +253,24 @@ export const create_transaction_execution = ({
   /** Why the node gave no receipt is the diagnosis: the last send's own error ends the final error. */
   const last_send = (refused: unknown): string =>
     refused === undefined ? '' : ` (last send: ${refused instanceof Error ? refused.message : String(refused)})`
+  /** The record ends without a receipt: the lane is free and the next intent goes on. */
+  const release = (record: ExecutionPending, why: string): void => {
+    console.warn(why, record.digest)
+    storage?.removeItem(storage_key)
+    pending = null
+  }
   /** A browser holds the signed bytes in memory only, never in storage. While it has them it sends them once
    * more; without a receipt, or after a reload, it waits for the digest and blocks the next intent until it
-   * is seen. A transaction still absent after its last valid epoch can never execute: its record is released. */
+   * is seen. Two things end that wait with no receipt. Validators that refused a consumed input have not
+   * executed the transaction and never can: the caller gets a refusal it may rebuild from. A transaction
+   * still absent after its last valid epoch can never execute either: its record is released. */
   const recover = async (record: ExecutionPending, refused?: unknown): Promise<Receipt | null> => {
     if (journal && record.bytes) return resend(record)
     const again = record.bytes ? await send_once_more(record) : { receipt: null, refused }
     if (again.receipt) return again.receipt
-    const dead = await expired(record)
-    const timeout = dead ? response_timeout_ms : recovery_timeout_ms
+    const consumed = consumed_input_refusal(again.refused)
+    const dead = consumed === null && (await expired(record))
+    const timeout = consumed === null ? (dead ? response_timeout_ms : recovery_timeout_ms) : CONSUMED_INPUT_CHECK_MS
     try {
       const receipt = await bounded_request(
         (signal) => core.waitForTransaction({ digest: record.digest, include: record.include, signal, timeout }),
@@ -257,16 +278,17 @@ export const create_transaction_execution = ({
       )
       return verify_receipt(receipt, record)
     } catch (cause) {
-      if (dead) {
-        console.warn('[sdk] transaction expired without executing; released', record.digest)
-        storage?.removeItem(storage_key)
-        pending = null
-        return null
+      if (consumed !== null) {
+        release(record, '[sdk] validators refused a consumed input; released')
+        throw transaction_resolution_error(new Error(consumed, { cause }))
       }
-      throw new Error(
-        `[sdk] transaction outcome unknown: ${record.digest}; check this transaction before trying again${last_send(again.refused)}`,
-        { cause }
-      )
+      if (!dead)
+        throw new Error(
+          `[sdk] transaction outcome unknown: ${record.digest}; check this transaction before trying again${last_send(again.refused)}`,
+          { cause }
+        )
+      release(record, '[sdk] transaction expired without executing; released')
+      return null
     }
   }
   const accept = async (receipt: Receipt, record: PendingTransaction): Promise<void> => {

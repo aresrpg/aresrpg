@@ -302,7 +302,8 @@ packet({
 dispatch_app({
   type: 'wallet/refreshed',
   balance_mist: 12_500_000_000n,
-  kares_balance: 4_200_000_000_000n,
+  // The one balance the navbar and the card packs section both read.
+  kares_balance: 4_200_000n * KARES,
   gas_spent_mist: 3_000_000n,
 })
 
