@@ -2227,6 +2227,8 @@ packs_page:
   my_cards_empty: '你还没有卡牌。'
   sell_back: '卖回 · {amount} KARES'
   selling: '出售中…'
+  sell_all: '全部出售 · {amount} KARES'
+  sell_all_confirm: '再按一次出售 {count} 张卡'
   out_of_funds: '资金暂时不足，请稍后再试'
   list: '上架到市场'
   spell_caption: 'Yajin 法术 · 等级 {level}'

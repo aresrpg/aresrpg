@@ -2227,6 +2227,8 @@ packs_page:
   my_cards_empty: 'У вас пока нет карт.'
   sell_back: 'Продать обратно · {amount} KARES'
   selling: 'Продажа…'
+  sell_all: 'Продать всё · {amount} KARES'
+  sell_all_confirm: 'Нажмите ещё раз, чтобы продать {count} карт'
   out_of_funds: 'Средства временно закончились, попробуйте позже'
   list: 'Выставить на рынке'
   spell_caption: 'Заклинание Yajin · уровень {level}'

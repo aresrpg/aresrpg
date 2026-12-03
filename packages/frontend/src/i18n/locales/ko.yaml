@@ -2227,6 +2227,8 @@ packs_page:
   my_cards_empty: '아직 카드가 없습니다.'
   sell_back: '되팔기 · {amount} KARES'
   selling: '판매 중…'
+  sell_all: '모두 판매 · {amount} KARES'
+  sell_all_confirm: '다시 누르면 {count}장 판매'
   out_of_funds: '일시적으로 자금이 부족합니다. 나중에 다시 시도하세요'
   list: '마켓에 등록'
   spell_caption: 'Yajin 주문 · 레벨 {level}'

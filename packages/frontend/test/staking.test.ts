@@ -136,9 +136,12 @@ test('a certified payment keeps its digest, blocks another write until re-read, 
   expect(reduce_finance(unread, { type: 'request', request: { kind: 'refresh' } }).digest).toBe('paid-once')
   // Card sells wait their turn: pressing several cards sells them one after another, each card once.
   const sell = (item_id: string) =>
-    ({ type: 'request', request: { kind: 'execute', action: { kind: 'card_sell', item_id, kiosk: '0xk' } } }) as const
+    ({
+      type: 'request',
+      request: { kind: 'execute', action: { kind: 'card_sell', item_ids: [item_id], kiosk: '0xk' } },
+    }) as const
   const selling = [sell('0xa'), sell('0xb'), sell('0xa'), sell('0xb'), sell('0xc')].reduce(reduce_finance, loaded())
-  expect([selling.request, selling.queued.map((action) => action.kind === 'card_sell' && action.item_id)]).toEqual([
+  expect([selling.request, selling.queued.map((action) => action.kind === 'card_sell' && action.item_ids[0])]).toEqual([
     sell('0xa').request,
     ['0xb', '0xc'],
   ])

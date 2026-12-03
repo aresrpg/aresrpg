@@ -230,26 +230,33 @@ export const pack_actions = (
       return Object.freeze({ ...spending_receipt(receipt), rolls: box_rolls(receipt, tier, count) })
     },
 
-    /** Burn one card and receive its price. The chain refuses while the pot is short. */
-    sell_card: async ({
-      item_id,
+    /** Burn the cards of one kiosk and receive their prices as one coin, in one transaction. The chain
+     * refuses the whole sale while the pot is short of it. */
+    sell_cards: async ({
+      item_ids,
       custody,
     }: {
-      item_id: string
+      item_ids: readonly string[]
       custody?: KioskCustody
     }): Promise<Readonly<{ digest: string }>> => {
+      if (!item_ids.length || item_ids.length > CARD_SALE_LIMIT || new Set(item_ids).size !== item_ids.length)
+        throw new Error('Invalid card sale')
       const house = house_pin(sdk)
       const receipt = await with_kiosk(
         (tx, kiosk, cap) => {
-          const [paid] = sdk.doors.sell_card(tx, {
-            house: { objectId: house.id, initialSharedVersion: house.shared_version },
-            kiosk,
-            cap,
-            item_id,
-          })
-          tx.transferObjects([paid!], address)
+          const [first, ...rest] = item_ids.map(
+            (item_id) =>
+              sdk.doors.sell_card(tx, {
+                house: { objectId: house.id, initialSharedVersion: house.shared_version },
+                kiosk,
+                cap,
+                item_id,
+              })[0]!
+          )
+          if (rest.length) tx.mergeCoins(first!, rest)
+          tx.transferObjects([first!], address)
         },
-        { custody }
+        { custody, budget: 'estimate' }
       ).catch((error: unknown) => {
         const abort = move_abort(error)
         throw abort?.module === 'packs' && abort.code === POT_SHORT_ABORT
@@ -271,5 +278,8 @@ export const pack_admin =
     })
     return Object.freeze({ digest: receipt_digest(receipt), receipt })
   }
+
+/** How many cards one sale transaction burns. More are sold in further transactions. */
+export const CARD_SALE_LIMIT = 50
 
 export type PackActions = ReturnType<typeof pack_actions> & Readonly<{ admin: ReturnType<typeof pack_admin> }>

@@ -2230,6 +2230,8 @@ packs_page:
   my_cards_empty: 'まだカードがありません。'
   sell_back: '売り戻す · {amount} KARES'
   selling: '売却中…'
+  sell_all: 'すべて売却 · {amount} KARES'
+  sell_all_confirm: 'もう一度押すと{count}枚を売却'
   out_of_funds: '一時的に資金切れです。後でもう一度お試しください'
   list: 'マーケットに出品'
   spell_caption: 'Yajinの呪文 · レベル{level}'

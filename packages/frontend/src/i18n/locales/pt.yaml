@@ -2224,6 +2224,8 @@ packs_page:
   my_cards_empty: 'Você ainda não tem cartas.'
   sell_back: 'Vender de volta · {amount} KARES'
   selling: 'Vendendo…'
+  sell_all: 'Vender tudo · {amount} KARES'
+  sell_all_confirm: 'Pressione de novo para vender {count} cartas'
   out_of_funds: 'Sem fundos no momento, tente mais tarde'
   list: 'Anunciar no mercado'
   spell_caption: 'Feitiço de Yajin · nível {level}'

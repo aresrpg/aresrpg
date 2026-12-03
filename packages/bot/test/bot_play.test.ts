@@ -158,11 +158,11 @@ describe('loot boxes', () => {
     const inputs: unknown[] = []
     const record = async (input: unknown) => ({ digest: String(inputs.push(input)) })
     await execute_gameplay_actions(buy, { buy_packs: record } as never)
-    await execute_gameplay_actions(sell, { sell_card: record } as never)
+    await execute_gameplay_actions(sell, { sell_cards: record } as never)
     expect(inputs).toEqual([plan_of(buy).input, plan_of(sell).input])
     expect(inputs).toEqual([
       { tier_item_type: 'card_pack_linen', count: 3, max_total: 75_000_000_000_000n },
-      { item_id: card.id, custody: { kiosk: character.kiosk, kiosk_cap: character.kiosk_cap } },
+      { item_ids: [card.id], custody: { kiosk: character.kiosk, kiosk_cap: character.kiosk_cap } },
     ])
   })
   test('opening and collection wait for both receipt-proven inventory and indexed claims', () => {

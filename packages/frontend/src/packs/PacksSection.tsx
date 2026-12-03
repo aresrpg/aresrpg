@@ -4,10 +4,10 @@
 // The house and its prices ride the finance snapshot; a purchase is a box reveal with the pack's own act.
 import type { ItemRow } from '@aresrpg/protocol'
 import type { AuthSession } from '@aresrpg/sdk/auth'
-import { PACK_POT_SHORT, type PackHouse } from '@aresrpg/sdk/kares'
+import { CARD_SALE_LIMIT, PACK_POT_SHORT, type PackHouse } from '@aresrpg/sdk/kares'
 import { KARES_SUPPLY } from '@aresrpg/sdk/kares-economics'
 import { Button, ItemStatLine } from '@aresrpg/ui'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 
 import still from '../assets/packs/still.webp'
@@ -317,28 +317,91 @@ const OwnedCard = ({
   )
 }
 
-/** A sold card, said once per receipt: the coin sound, one shake of the page and the amount in large type. */
-const SoldPop = ({
-  sold,
-  text,
-  price,
-  done,
-}: Parts & Readonly<{ sold: Readonly<{ digest: string; amount: bigint }>; done: () => void }>) => {
+type Sold = Readonly<{ digest: string; amounts: readonly bigint[] }>
+const BURST_STEP_MS = 70
+/** A sale of many cards draws this many amounts at most; the total that follows always counts them all. */
+const BURST_SHOWN = 40
+/** Where the nth amount of a burst lands, as shares of the screen: spread out, and the same on every replay. */
+const burst_spot = (index: number): Readonly<{ left: string; top: string }> => ({
+  left: `${String(12 + ((index * 37) % 76))}%`,
+  top: `${String(14 + ((index * 53) % 68))}%`,
+})
+
+/** A sale, said once per receipt. One card: the coin sound, one shake of the page and its amount in large type.
+ * Several cards: each amount is fired across the screen with its own coin, then the total lands. */
+const SoldPop = ({ sold, text, price, done }: Parts & Readonly<{ sold: Sold; done: () => void }>) => {
+  const shots = sold.amounts.length > 1 ? sold.amounts.slice(0, BURST_SHOWN) : []
+  const fired = Math.max(1, shots.length)
   useEffect(() => {
-    // The audio registry is game-side code: it loads with the first sale, not with the page.
-    void import('../game/audio/audio_registry.ts').then(({ play_audio }) => play_audio('sale', 0.6))
     const page = document.documentElement
+    // The audio registry is game-side code: it loads with the first sale, not with the page.
+    const coins = Array.from({ length: fired }, (_, index) =>
+      setTimeout(() => {
+        void import('../game/audio/audio_registry.ts').then(({ play_audio }) =>
+          play_audio('sale', fired > 1 ? 0.35 : 0.6)
+        )
+      }, index * BURST_STEP_MS)
+    )
     page.removeAttribute('data-pk-quake')
     // Reading the box restarts the animation when two sales land close together.
     void page.offsetWidth
+    page.style.setProperty('--pk-quakes', String(Math.min(fired, 12)))
     page.setAttribute('data-pk-quake', '')
-    return () => page.removeAttribute('data-pk-quake')
-  }, [sold.digest])
+    return () => {
+      coins.forEach(clearTimeout)
+      page.removeAttribute('data-pk-quake')
+      page.style.removeProperty('--pk-quakes')
+    }
+  }, [sold.digest, fired])
+  const total = sold.amounts.reduce((sum, amount) => sum + amount, 0n)
   return createPortal(
-    <output className="pk-sold" aria-live="polite" onAnimationEnd={done}>
-      +{text('kares', { amount: price(sold.amount) })}
-    </output>,
+    <>
+      {shots.map((amount, index) => (
+        <span
+          key={index}
+          aria-hidden="true"
+          className="pk-shot"
+          style={{ ...burst_spot(index), '--at': `${String(index * BURST_STEP_MS)}ms` } as CSSProperties}
+        >
+          +{price(amount)}
+        </span>
+      ))}
+      <output
+        className="pk-sold"
+        aria-live="polite"
+        style={{ '--at': `${String(shots.length * BURST_STEP_MS)}ms` } as CSSProperties}
+        onAnimationEnd={done}
+      >
+        +{text('kares', { amount: price(total) })}
+      </output>
+    </>,
     document.body
+  )
+}
+
+/** Every card the house buys, in one press and a second one to confirm: a sale cannot be taken back. */
+const SellAll = ({
+  text,
+  price,
+  count,
+  total,
+  busy,
+  sell,
+}: Parts & Readonly<{ count: number; total: bigint; busy: boolean; sell: () => void }>) => {
+  const [armed, arm] = useState(false)
+  return (
+    <Button
+      tone={armed ? 'primary' : undefined}
+      disabled={busy}
+      onBlur={() => arm(false)}
+      onClick={() => {
+        arm(!armed)
+        if (armed) sell()
+      }}
+      type="button"
+    >
+      {armed ? text('sell_all_confirm', { count }) : text('sell_all', { amount: price(total) })}
+    </Button>
   )
 }
 
@@ -363,36 +426,57 @@ const MyCards = ({
   const refused = request === null && error === PACK_POT_SHORT
   const running = request?.kind === 'execute' && request.action.kind === 'card_sell' ? request.action : null
   const selling = new Set(
-    [...(running ? [running] : []), ...queued].flatMap((action) =>
-      action.kind === 'card_sell' ? [action.item_id] : []
-    )
+    [...(running ? [running] : []), ...queued].flatMap((action) => (action.kind === 'card_sell' ? action.item_ids : []))
   )
-  // Presses line up: each card is sold in its turn, behind the one that is running. The price asked is kept
-  // per card, because a sold card can leave the bag before its receipt is read here.
+  // Presses line up: each sale runs in its turn, behind the one that is running. The price asked is kept per
+  // card, because a sold card can leave the bag before its receipt is read here.
   const asked_prices = useRef(new Map<string, bigint>())
-  const sell = (row: Readonly<ItemRow>, back: bigint): void => {
-    ask(row.id)
-    asked_prices.current.set(row.id, back)
-    finance.dispatch({
-      type: 'request',
-      request: { kind: 'execute', action: { kind: 'card_sell', item_id: row.id, kiosk: row.kiosk } },
-    })
+  const sell = (cards: readonly Readonly<{ row: Readonly<ItemRow>; back: bigint }>[]): void => {
+    ask(cards.length === 1 ? cards[0]!.row.id : null)
+    cards.forEach(({ row, back }) => asked_prices.current.set(row.id, back))
+    // One transaction per kiosk, and per `CARD_SALE_LIMIT` cards of it.
+    const kiosks = Map.groupBy(cards, ({ row }) => row.kiosk)
+    kiosks.forEach((held, kiosk) =>
+      Array.from({ length: Math.ceil(held.length / CARD_SALE_LIMIT) }, (_, part) =>
+        held.slice(part * CARD_SALE_LIMIT, (part + 1) * CARD_SALE_LIMIT)
+      ).forEach((part) =>
+        finance.dispatch({
+          type: 'request',
+          request: { kind: 'execute', action: { kind: 'card_sell', item_ids: part.map(({ row }) => row.id), kiosk } },
+        })
+      )
+    )
   }
-  // A receipt is the sale: its amount is the price asked for the card that was running when it arrived.
-  const [sold, set_sold] = useState<Readonly<{ digest: string; amount: bigint }> | null>(null)
-  const running_id = running?.item_id
+  // A receipt is the sale: its amounts are the prices asked for the cards that were running when it arrived.
+  const [sold, set_sold] = useState<Sold | null>(null)
+  const running_ids = running?.item_ids.join(',')
   useEffect(() => {
-    const amount = running_id ? asked_prices.current.get(running_id) : undefined
-    if (!digest || !running_id || amount === undefined) return
-    set_sold((last) => (last?.digest === digest ? last : { digest, amount }))
-    set_gone((ids) => (ids.has(running_id) ? ids : new Set([...ids, running_id])))
-  }, [digest, running_id])
+    if (!digest || !running_ids) return
+    const ids = running_ids.split(',')
+    const amounts = ids.flatMap((id) => asked_prices.current.get(id) ?? [])
+    if (amounts.length) set_sold((last) => (last?.digest === digest ? last : { digest, amounts }))
+    set_gone((gone_ids) => new Set([...gone_ids, ...ids]))
+  }, [digest, running_ids])
+  const sellable = owned.flatMap(({ selection: { row }, card }) => {
+    const back = price_of(house.cards, card.item_type)
+    return back === null || selling.has(row.id) ? [] : [{ row, back }]
+  })
   return (
     <section className="pk-mine">
       {sold && <SoldPop key={sold.digest} sold={sold} text={text} price={price} done={() => set_sold(null)} />}
       <div className="pk-mine-h">
         <h2>{text('my_cards')}</h2>
         <span>{owned.length}</span>
+        {sellable.length > 1 && (
+          <SellAll
+            text={text}
+            price={price}
+            count={sellable.length}
+            total={sellable.reduce((sum, { back }) => sum + back, 0n)}
+            busy={selling.size > 0}
+            sell={() => sell(sellable)}
+          />
+        )}
         <SiteLink href={SITE_ADDRESSES.portfolio}>{text('all_relics')}</SiteLink>
       </div>
       {/* A card whose collect failed stays on chain: it is collected from here. */}
@@ -414,7 +498,7 @@ const MyCards = ({
                 back={back}
                 refused={refused && asked === selection.row.id}
                 selling={selling.has(selection.row.id)}
-                sell={() => back !== null && sell(selection.row, back)}
+                sell={() => back !== null && sell([{ row: selection.row, back }])}
                 list={() => sale.choose(selection)}
               />
             )

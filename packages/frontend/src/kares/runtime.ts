@@ -41,7 +41,7 @@ const execute_action = (session: FinanceSession, action: FinanceAction) => {
     case 'packs':
       return session.packs.admin(action.intent)
     case 'card_sell':
-      return session.packs.sell_card({ item_id: action.item_id, custody: { kiosk: action.kiosk } })
+      return session.packs.sell_cards({ item_ids: action.item_ids, custody: { kiosk: action.kiosk } })
   }
 }
 

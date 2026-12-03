@@ -15,7 +15,7 @@ export type FinanceAction =
   | Readonly<{ kind: 'claim_rewards'; ids: readonly string[] }>
   | Readonly<{ kind: 'claim_community' }>
   | Readonly<{ kind: 'packs'; intent: PackAdminIntent }>
-  | Readonly<{ kind: 'card_sell'; item_id: string; kiosk: string }>
+  | Readonly<{ kind: 'card_sell'; item_ids: readonly string[]; kiosk: string }>
   | Readonly<{ kind: 'withdraw'; positions: readonly Readonly<{ id: string; amount: bigint }>[]; amount: bigint }>
 export type FinanceRequest = Readonly<{ kind: 'refresh' }> | Readonly<{ kind: 'execute'; action: FinanceAction }>
 export type FinanceState = Readonly<{

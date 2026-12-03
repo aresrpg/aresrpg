@@ -2227,6 +2227,8 @@ packs_page:
   my_cards_empty: 'Bạn chưa có thẻ nào.'
   sell_back: 'Bán lại · {amount} KARES'
   selling: 'Đang bán…'
+  sell_all: 'Bán tất cả · {amount} KARES'
+  sell_all_confirm: 'Nhấn lần nữa để bán {count} thẻ'
   out_of_funds: 'Tạm thời hết quỹ, hãy thử lại sau'
   list: 'Rao bán trên chợ'
   spell_caption: 'Phép của Yajin · cấp {level}'

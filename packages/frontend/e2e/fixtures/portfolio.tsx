@@ -200,13 +200,16 @@ const fake_packs = {
       })),
     }
   },
-  sell_card: async ({ item_id }: Readonly<{ item_id: string }>) => {
+  sell_cards: async ({ item_ids }: Readonly<{ item_ids: readonly string[] }>) => {
     await wait()
-    // The house refuses a card it cannot pay for, as the chain does.
-    const sold = read_app_state().session.inventory.find(({ id }) => id === item_id)!
-    if ((pack_house.cards.get(template_of(sold.item_type)) ?? 0n) > pack_house.pot) throw new Error('pack_pot_short')
-    packet({ type: 'packet/inventory', items: read_app_state().session.inventory.filter(({ id }) => id !== item_id) })
-    return { digest: `0xsold_${item_id}` }
+    // The house refuses a sale it cannot pay for, as the chain does.
+    const { inventory } = read_app_state().session
+    const owed = inventory
+      .filter(({ id }) => item_ids.includes(id))
+      .reduce((sum, { item_type }) => sum + (pack_house.cards.get(template_of(item_type)) ?? 0n), 0n)
+    if (owed > pack_house.pot) throw new Error('pack_pot_short')
+    packet({ type: 'packet/inventory', items: inventory.filter(({ id }) => !item_ids.includes(id)) })
+    return { digest: `0xsold_${item_ids.join('_')}` }
   },
 }
 

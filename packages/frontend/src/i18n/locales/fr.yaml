@@ -2233,6 +2233,8 @@ packs_page:
   my_cards_empty: 'Vous n’avez pas encore de carte.'
   sell_back: 'Revendre · {amount} KARES'
   selling: 'Vente en cours…'
+  sell_all: 'Tout vendre · {amount} KARES'
+  sell_all_confirm: 'Appuyez encore pour vendre {count} cartes'
   out_of_funds: 'Fonds temporairement épuisés, réessayez plus tard'
   list: 'Mettre en vente'
   spell_caption: 'Sort de Yajin · niveau {level}'

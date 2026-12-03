@@ -329,6 +329,13 @@
   font: 500 13px var(--aui-font-mono);
   color: var(--aui-faint);
 }
+.pk-mine-h .aui-button {
+  margin-left: auto;
+  align-self: center;
+}
+.pk-mine-h .aui-button + a {
+  margin-left: 0;
+}
 .pk-mine-h a {
   margin-left: auto;
   font-size: 14px;
@@ -471,7 +478,39 @@
   text-shadow:
     0 2px 0 var(--aui-void),
     0 0 40px color-mix(in srgb, currentColor 45%, transparent);
-  animation: pk-sold 1.1s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation: pk-sold 1.1s cubic-bezier(0.2, 0.9, 0.25, 1) var(--at, 0ms) both;
+}
+/* A sale of several cards: each amount is fired at its own spot, one after the other. */
+.pk-shot {
+  position: fixed;
+  z-index: 249;
+  translate: -50% -50%;
+  pointer-events: none;
+  font: 800 clamp(18px, 3.6vw, 44px) / 1 var(--aui-font-title);
+  color: var(--aui-hue-gold);
+  text-shadow:
+    0 2px 0 var(--aui-void),
+    0 0 18px color-mix(in srgb, currentColor 40%, transparent);
+  white-space: nowrap;
+  animation: pk-shot 0.62s cubic-bezier(0.2, 0.9, 0.25, 1) var(--at, 0ms) both;
+}
+@keyframes pk-shot {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.96);
+  }
 }
 @keyframes pk-sold {
   0% {
@@ -493,7 +532,7 @@
   }
 }
 :root[data-pk-quake] .site-main {
-  animation: pk-quake 0.36s linear;
+  animation: pk-quake 0.36s linear var(--pk-quakes, 1);
 }
 @keyframes pk-quake {
   0%,
@@ -521,7 +560,10 @@
     animation: none;
   }
   .pk-sold {
-    animation: pk-sold-still 1.1s linear both;
+    animation: pk-sold-still 1.1s linear var(--at, 0ms) both;
+  }
+  .pk-shot {
+    display: none;
   }
   @keyframes pk-sold-still {
     0%,

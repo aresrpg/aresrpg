@@ -84,7 +84,7 @@ const validate_sell_card = (context: GameplayContext) => {
     encumbered_asset_ids(state.listings!, state.trades!).has(item.id)
   )
     throw new Error('card_unavailable')
-  return { input: { item_id: item.id, custody } }
+  return { input: { item_ids: [item.id], custody } }
 }
 /** The item each reward template names, from the published content this wallet plays on. */
 export const template_items = (context: Pick<GameplayContext, 'pins'>, reader: string) => {
@@ -143,7 +143,7 @@ export const LOOT_BOX_ACTIONS = {
     input_schema: sell_card_schema,
     parse: parse_sell_card,
     validate: validate_sell_card,
-    execute: (sdk, input) => sdk.sell_card(input),
+    execute: (sdk, input) => sdk.sell_cards(input),
   }),
 }
 export const loot_boxes_projected = (receipt: Receipt, context: GameplayContext) => {

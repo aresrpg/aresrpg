@@ -2232,6 +2232,8 @@ packs_page:
   my_cards_empty: 'Du hast noch keine Karten.'
   sell_back: 'Zurückverkaufen · {amount} KARES'
   selling: 'Wird verkauft…'
+  sell_all: 'Alle verkaufen · {amount} KARES'
+  sell_all_confirm: 'Erneut drücken, um {count} Karten zu verkaufen'
   out_of_funds: 'Vorübergehend keine Mittel, versuche es später erneut'
   list: 'Auf dem Markt anbieten'
   spell_caption: 'Yajin-Zauber · Stufe {level}'

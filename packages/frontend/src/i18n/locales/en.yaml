@@ -2236,6 +2236,8 @@ packs_page:
   my_cards_empty: 'You have no cards yet.'
   sell_back: 'Sell back · {amount} KARES'
   selling: 'Selling…'
+  sell_all: 'Sell all · {amount} KARES'
+  sell_all_confirm: 'Press again to sell {count} cards'
   out_of_funds: 'Temporarily out of funds, try again later'
   list: 'List on the market'
   spell_caption: 'Yajin spell · level {level}'

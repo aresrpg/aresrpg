@@ -2231,6 +2231,8 @@ packs_page:
   my_cards_empty: 'У вас ще немає карт.'
   sell_back: 'Продати назад · {amount} KARES'
   selling: 'Продаж…'
+  sell_all: 'Продати все · {amount} KARES'
+  sell_all_confirm: 'Натисніть ще раз, щоб продати {count} карт'
   out_of_funds: 'Кошти тимчасово закінчилися, спробуйте пізніше'
   list: 'Виставити на ринку'
   spell_caption: 'Закляття Yajin · рівень {level}'
