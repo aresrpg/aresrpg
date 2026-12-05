@@ -15,25 +15,21 @@ const schema = object_schema({
   character_id: identifier,
   item_id: identifier,
   seller_kiosk: identifier,
-  listing_version: decimal,
   item_type: nonempty,
   amount: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
-  price_mist: decimal,
   max_total_mist: decimal,
 })
 type Purchase = Readonly<{
   character_id: string
   item_id: string
   seller_kiosk: string
-  listing_version: string
+  /** Names the offers the bot reads before it signs: the market is read one item type at a time. */
   item_type: string
   amount: number
-  price_mist: string
   max_total_mist: string
 }>
 const parse = (value: unknown) => {
   const payload = decode<Purchase>(schema, value)
-  u64(payload.price_mist)
   u64(payload.max_total_mist)
   return payload
 }
@@ -51,12 +47,11 @@ const validate_market_buy = (context: GameplayContext): Readonly<{ input: Market
     [
       listing.kind === 'item',
       listing.item_type === payload.item_type,
-      listing.version === payload.listing_version,
+      // The lot size is the caller's: a seller can relist the same object with fewer units.
       listing.amount === payload.amount,
-      listing.price_mist === payload.price_mist,
       listing.seller !== context.address,
-      BigInt(payload.price_mist) > 0n,
-      buyer_total(BigInt(payload.price_mist)) <= BigInt(payload.max_total_mist),
+      BigInt(listing.price_mist) > 0n,
+      buyer_total(BigInt(listing.price_mist)) <= BigInt(payload.max_total_mist),
     ].every(Boolean)
   if (!valid) throw new Error('listing_changed_or_ineligible')
   return {
@@ -75,9 +70,6 @@ const sell_schema = object_schema({
   character_id: identifier,
   source_kiosk: identifier,
   item_id: identifier,
-  item_version: decimal,
-  item_type: nonempty,
-  source_amount: { type: 'integer', minimum: 1, maximum: 4294967295 },
   amount: { type: 'integer', minimum: 1, maximum: 1000 },
   price_mist: decimal,
 })
@@ -85,9 +77,6 @@ type Sale = Readonly<{
   character_id: string
   source_kiosk: string
   item_id: string
-  item_version: string
-  item_type: string
-  source_amount: number
   amount: number
   price_mist: string
 }>
@@ -95,8 +84,6 @@ const parse_sale = (value: unknown) => {
   const payload = decode<Sale>(sell_schema, value)
   if (u64(payload.price_mist) === 0n || !marketplace_lot_sizes.some((amount) => amount === payload.amount))
     throw new Error('invalid_market_lot')
-  u64(payload.item_version)
-  if (payload.amount > payload.source_amount) throw new Error('invalid_market_lot')
   return payload
 }
 const validate_market_sell = (context: GameplayContext): Readonly<{ input: MarketplaceAsset }> => {
@@ -114,16 +101,8 @@ const validate_market_sell = (context: GameplayContext): Readonly<{ input: Marke
     throw new Error('character_not_available')
   const item = profession_inventory(context.snapshot.inventory, custody.kiosk).find(({ id }) => id === payload.item_id)
   if (!item) throw new Error('sale_source_changed_or_unavailable')
-  if (
-    ![
-      item.version === payload.item_version,
-      item.item_type === payload.item_type,
-      item.amount === payload.source_amount,
-    ].every(Boolean)
-  )
-    throw new Error('sale_source_changed_or_unavailable')
   const stackable = item_is_stackable(item.category)
-  if (!stackable && [payload.amount, item.amount].some((amount) => amount !== 1)) throw new Error('invalid_market_lot')
+  if (payload.amount > item.amount || (!stackable && payload.amount !== 1)) throw new Error('invalid_market_lot')
   return {
     input: {
       kind: 'item',
@@ -144,7 +123,6 @@ export const market_sell_projected = (command: Command, receipt: Receipt, invent
         row.kiosk === relation.kiosk &&
         BigInt(row.version) >= BigInt(relation.version) &&
         row.amount === command.payload.amount &&
-        row.item_type === command.payload.item_type &&
         row.price_mist === command.payload.price_mist
     ) ?? false
   )
@@ -190,7 +168,7 @@ const validate_market_collect = (context: GameplayContext) => {
 export const MARKET_ACTIONS = {
   market_buy: gameplay_action({
     description:
-      'Buy one exact item lot into the selected owned character kiosk: take item_id, seller_kiosk, listing_version, amount and price_mist from an offer of bot_market. The bot reads the current offers of that item itself before it signs, then gives the market view back. Exact price and royalty-inclusive maximum are checked before preparation. Native Sui kiosk purchase checks asset and price on chain; listing version is a local freshness check, not an on-chain compare-and-swap. Receipt-proven inventory must reconcile before another action.',
+      'Buy one exact item lot into the selected owned character kiosk: take item_id, seller_kiosk and amount from an offer of bot_market, and set max_total_mist, the most you pay with the royalty. The bot reads the current offers of that item itself before it signs, then gives the market view back, and pays the price the offer asks then: a lot that costs more than max_total_mist, or whose amount changed, is refused. Native Sui kiosk purchase checks asset and price on chain. Receipt-proven inventory must reconcile before another action.',
     input_schema: schema,
     parse,
     validate: validate_market_buy,
@@ -198,7 +176,7 @@ export const MARKET_ACTIONS = {
   }),
   market_sell: gameplay_action({
     description:
-      'List one exact owned, unencumbered item or legal stack lot at the authored SUI ask; bot_market shows the asks of other sellers and the sale history. Revalidates source kiosk, item version and quantity; the existing SDK splits a partial lot. Waits for certified inventory and listing projection.',
+      'List one exact owned, unencumbered item or legal stack lot at the authored SUI ask; bot_market shows the asks of other sellers and the sale history. Take item_id and source_kiosk from a stack of bot_item_stacks; amount is the lot to list, 1, 10, 100 or 1000, at most the stack. The SDK splits a partial lot. Waits for certified inventory and listing projection.',
     input_schema: sell_schema,
     parse: parse_sale,
     validate: validate_market_sell,

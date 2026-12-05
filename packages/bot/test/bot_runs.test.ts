@@ -263,10 +263,8 @@ describe('direct commands', () => {
         character_id: hero,
         item_id: id(31),
         seller_kiosk: id(32),
-        listing_version: '4',
         item_type,
         amount: 1,
-        price_mist: '1000',
         max_total_mist: '1100',
       },
     })

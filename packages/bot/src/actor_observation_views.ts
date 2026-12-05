@@ -253,7 +253,6 @@ const offer_row = (row: ListingRow) => {
   return {
     item_id: row.id,
     seller_kiosk: row.kiosk,
-    listing_version: row.version,
     amount: row.amount,
     price_mist: row.price_mist,
     unit_price_mist: price % amount === 0n ? String(price / amount) : undefined,

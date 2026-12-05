@@ -107,11 +107,9 @@ const receipt_asset = (command: Command, receipt: Receipt, version: string) => {
       version,
     }
   if (String(command.kind) !== 'market_sell') return null
-  const id =
-    Number(command.payload.amount) < Number(command.payload.source_amount)
-      ? created_object_id(receipt, '::item::Item')
-      : String(command.payload.item_id)
-  return id ? { operation: 'sell' as const, id, kiosk: String(command.payload.source_kiosk), version } : null
+  // A partial lot is split off as a new item, which the receipt names; a whole stack is listed as itself.
+  const id = created_object_id(receipt, '::item::Item') ?? String(command.payload.item_id)
+  return { operation: 'sell' as const, id, kiosk: String(command.payload.source_kiosk), version }
 }
 export const market_receipt_relation = (command: Command, receipt: Receipt) => {
   if (receipt.Transaction?.effects?.status?.success !== true) return null

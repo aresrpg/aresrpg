@@ -56,10 +56,8 @@ export const select_purchase = (selection: BuySelection, context: GameplayContex
           character_id: selection.character_id,
           item_id: lot.id,
           seller_kiosk: lot.kiosk,
-          listing_version: lot.version,
           item_type: selection.item_type,
           amount: lot.amount,
-          price_mist: lot.price_mist,
           max_total_mist: selection.max_total_mist,
         },
       }
@@ -76,9 +74,6 @@ export const select_sale = (selection: SellSelection, context: GameplayContext) 
     character_id: character.id,
     source_kiosk: character.kiosk,
     item_id: item.id,
-    item_version: item.version,
-    item_type: item.item_type,
-    source_amount: item.amount,
     amount: selection.amount,
     price_mist: selection.price_mist,
   }

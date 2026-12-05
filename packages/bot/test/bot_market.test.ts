@@ -177,7 +177,6 @@ describe('market', () => {
     const offer = (n: number, amount: number, price_mist: string, unit?: string) => ({
       item_id: id(n),
       seller_kiosk: id(80),
-      listing_version: '1',
       amount,
       price_mist,
       ...(unit ? { unit_price_mist: unit } : {}),
@@ -193,12 +192,18 @@ describe('market', () => {
     const by_unit = market_read(swept, { ...ask, limit: 50 }).view.offers as { item_id: string }[]
     expect(by_unit.map(({ item_id }) => item_id)).toEqual([6, 2, 3, 1, 7, 5, 4].map(id))
     // The offer row is what bot_market_buy takes, unchanged.
-    const { item_id, seller_kiosk, listing_version, amount, price_mist } = offer(2, 1, '20')
+    const { item_id, seller_kiosk, amount } = offer(2, 1, '20')
     const payload = { character_id: character.id, item_type: resource.item_type, max_total_mist: '1000000000' }
-    const bought = { ...payload, item_id, seller_kiosk, listing_version, amount, price_mist }
+    const bought = { ...payload, item_id, seller_kiosk, amount }
     expect(parse_gameplay_action('market_buy', bought)).toEqual(bought)
     const context = context_with(swept)
-    expect(validate_market_buy({ ...context, command: { ...context.command, payload: bought } }).input.id).toBe(id(2))
+    const buy = (changed: object) =>
+      validate_market_buy({ ...context, command: { ...context.command, payload: { ...bought, ...changed } } })
+    // The bot pays the price the offer asks, inside the caller's cap.
+    expect(buy({}).input).toMatchObject({ id: id(2), kiosk: id(80), price_mist: 20n })
+    // A lot above the cap, or relisted with another amount, is refused.
+    expect(() => buy({ max_total_mist: '20' })).toThrow('listing_changed_or_ineligible')
+    expect(() => buy({ amount: 10 })).toThrow('listing_changed_or_ineligible')
     // The sweep held is another item's: it is never this one's answer.
     expect(market_read(swept, { item_type: 'flax' })).toEqual({
       view: { view: 'market', status: 'pending', asked: { market: offers_of('flax') } },
@@ -306,9 +311,17 @@ describe('market', () => {
       source_amount: 57,
       price_mist: 1000000n,
     })
+    // A sale names only ids: the hero, the stack, its kiosk, then the lot and its price.
+    expect(Object.keys(command.payload).toSorted()).toEqual([
+      'amount',
+      'character_id',
+      'item_id',
+      'price_mist',
+      'source_kiosk',
+    ])
     expect(() =>
-      validate_market_sell({ ...current, command: { ...command, payload: { ...command.payload, item_version: '0' } } })
-    ).toThrow('sale_source_changed_or_unavailable')
+      validate_market_sell({ ...current, command: { ...command, payload: { ...command.payload, amount: 100 } } })
+    ).toThrow('invalid_market_lot')
     expect(() =>
       validate_market_sell({
         ...current,
@@ -341,9 +354,7 @@ describe('market', () => {
       payload: {
         item_id: source.id,
         source_kiosk: source.kiosk,
-        source_amount: 57,
         amount: 10,
-        item_type: source.item_type,
         price_mist: '1000000',
       },
     } as typeof context.command
@@ -429,7 +440,7 @@ describe('market', () => {
     const command = { ...context.command, ...action }
     expect(validate_market_buy({ ...context, command }).input.max_total_mist).toBe(1000000000n)
     expect(() =>
-      validate_market_buy({ ...context, command: { ...command, payload: { ...command.payload, price_mist: '1' } } })
+      validate_market_buy({ ...context, command: { ...command, payload: { ...command.payload, max_total_mist: '1' } } })
     ).toThrow('listing_changed_or_ineligible')
   })
 
