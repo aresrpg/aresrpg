@@ -6,12 +6,15 @@ import { CheckCircle2, XCircle } from 'lucide-react'
 
 import { useNumbers } from '../i18n/useNumbers.ts'
 import { format_text, type AppCopy } from '../i18n/copy.ts'
+import type { TransferToken } from '../agents/inventory_transfer.ts'
 
 import { DigestLink, SendModalShell } from './SendModalShell.tsx'
 
 export type WalletTransferState = Readonly<{
   /** `uncertain`: submitted, outcome unknown. It may have moved the funds, so nothing offers to send again. */
   phase: 'building' | 'review' | 'executing' | 'success' | 'failed' | 'uncertain'
+  token: TransferToken
+  /** In the coin's smallest unit; SUI and KARES both carry nine decimals. */
   amount_mist: bigint
   drain: boolean
   recipient_address: string
@@ -37,6 +40,13 @@ export const send_error_text = (copy: AppCopy, key: string, variables?: Readonly
     typeof errors === 'object' && errors !== null ? (errors as Readonly<Record<string, unknown>>)[key] : null
   return format_text(typeof value === 'string' ? value : key, variables)
 }
+
+/** A sent amount with its coin: SUI to two decimals, KARES to four, as the wallet's Transfer shows them. */
+export const token_amount = (
+  numbers: Readonly<Pick<ReturnType<typeof useNumbers>, 'sui' | 'amount'>>,
+  token: TransferToken,
+  amount: bigint
+): string => (token === 'sui' ? `${numbers.sui(amount, 2)} SUI` : `${numbers.amount(amount, 4)} KARES`)
 
 export const truncate_address = (address: string): string => `${address.slice(0, 8)}…${address.slice(-6)}`
 
@@ -66,7 +76,7 @@ export const SuiTransferSuccess = ({
               recipient: transfer.recipient_name ?? truncate_address(transfer.recipient_address),
             })
           : send_text(copy, 'success_body', {
-              amount: `${localized_numbers.sui(transfer.amount_mist, 2)} SUI`,
+              amount: token_amount(localized_numbers, transfer.token, transfer.amount_mist),
               recipient: transfer.recipient_name ?? truncate_address(transfer.recipient_address),
             })}
       </div>
@@ -123,7 +133,8 @@ const SuiTransferFailed = ({
     <div className="flex flex-col items-center gap-5">
       <XCircle className="text-red-400" size={36} style={{ filter: 'drop-shadow(0 0 12px rgba(248,113,113,0.4))' }} />
       <div className="text-center text-[11px] leading-relaxed tracking-wide text-text">
-        {send_error_text(copy, key)}
+        {/* The form already refuses more than the wallet holds, so a balance failure here is the SUI for gas. */}
+        {send_error_text(copy, key, { token: 'SUI' })}
       </div>
       <div className="mt-2 flex w-full gap-3">
         <Button

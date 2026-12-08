@@ -9204,5 +9204,101 @@
         "air_resistance": 0
       }
     }
+  },
+  {
+    "item_type": "nowel_hood",
+    "name": "Nowel Hood",
+    "category": "cosmetic_hat",
+    "level": 1
+  },
+  {
+    "item_type": "nowel_cloak",
+    "name": "Nowel Cloak",
+    "category": "cosmetic_cloak",
+    "level": 1
+  },
+  {
+    "item_type": "nowel_grelot",
+    "name": "Nowel Grelot",
+    "category": "relic",
+    "level": 1,
+    "stats": {
+      "min": {
+        "vitality": 0,
+        "wisdom": 20,
+        "strength": 0,
+        "intelligence": 50,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      },
+      "max": {
+        "vitality": 0,
+        "wisdom": 20,
+        "strength": 0,
+        "intelligence": 50,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 0,
+        "action": 0,
+        "critical": 0,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      }
+    }
+  },
+  {
+    "item_type": "nowel_boots",
+    "name": "Nowel Boots",
+    "category": "boots",
+    "level": 40,
+    "stats": {
+      "min": {
+        "vitality": 35,
+        "wisdom": 0,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 1,
+        "action": 0,
+        "critical": 2,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      },
+      "max": {
+        "vitality": 60,
+        "wisdom": 0,
+        "strength": 0,
+        "intelligence": 0,
+        "chance": 0,
+        "agility": 0,
+        "range": 0,
+        "movement": 1,
+        "action": 0,
+        "critical": 4,
+        "raw_damage": 0,
+        "earth_resistance": 0,
+        "fire_resistance": 0,
+        "water_resistance": 0,
+        "air_resistance": 0
+      }
+    }
   }
 ]

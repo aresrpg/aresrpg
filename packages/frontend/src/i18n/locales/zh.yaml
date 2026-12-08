@@ -1120,7 +1120,7 @@ wallet_legacy:
   testnet_faucet_action: 打开Sui水龙头
   send:
     button: 发送
-    title: 发送SUI
+    title: 发送{{token}}
     building_title: 准备转账
     building_body: 正在构建交易…
     confirm_title: 确认转账
@@ -1148,9 +1148,9 @@ wallet_legacy:
     suins_resolving: 正在解析名称…
     suins_resolved: 名称已解析：{{name}}
     err:
-      self_send: 不能向自己的钱包发送SUI。
+      self_send: 不能向自己的钱包发送{{token}}。
       invalid_address: 输入的地址不是有效Sui地址。
-      insufficient_balance: 钱包中的SUI不足以完成此转账。
+      insufficient_balance: 钱包中的{{token}}不足以完成此转账。
       rate_limited: 转账过于频繁。请等一分钟后重试。
       tx_failed: 链上交易失败，没有转移资金。
       user_rejected: 钱包中的签名被拒绝。

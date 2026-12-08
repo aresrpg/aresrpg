@@ -57,3 +57,6 @@ vfx
 
 # Bundled from the SDK for the matching frontend release.
 /packages/frontend/public/agents/ares-agent.mjs
+
+# Blender save backups.
+*.blend1

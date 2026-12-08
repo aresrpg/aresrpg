@@ -26,7 +26,7 @@ import { SDK } from '../src/client.ts'
 import { CHARACTER_FUNDING_MIST, GAS_BUDGET_MIST } from '../src/gas_budget.ts'
 import { marketplace_actions } from '../src/marketplace.ts'
 import { item_template_id, recipe_id } from '../src/seed_ids.ts'
-import { sui_transfer_actions, sui_transfer_ptb } from '../src/sui_transfer.ts'
+import { kares_transfer_ptb, sui_transfer_actions, sui_transfer_ptb } from '../src/sui_transfer.ts'
 import { trade_actions, trade_create, trade_is_drained } from '../src/trade.ts'
 
 import { digest, fake_client, id, pins, sample_gas, signer, type FakeClient } from './helpers/transport.ts'
@@ -301,6 +301,39 @@ test('a SUI transfer moves the exact amount to the exact recipient, MAX moves th
   await expect(actions.send_sui('invalid', 1n, false)).rejects.toThrow('valid Sui address')
   current = false
   await expect(actions.send_sui(id(4), 123n, false)).rejects.toThrow('changed')
+  expect(client.calls.executions).toBe(1)
+})
+
+test('a KARES transfer moves the exact amount of the pinned coin to the exact recipient and never the gas coin', async () => {
+  expect(() => kares_transfer_ptb({ pins: game_pins }, { sender: id(1), recipient: id(2), amount: 0n })).toThrow(
+    'positive'
+  )
+  expect(() => kares_transfer_ptb({ pins }, { sender: id(1), recipient: id(2), amount: 1n })).toThrow('not configured')
+  const { client, sdk } = game()
+  let current = true
+  const actions = sui_transfer_actions(sdk, me, () => {
+    if (!current) throw new Error('changed')
+  })
+  await expect(actions.send_kares('invalid', 1n)).rejects.toThrow('valid Sui address')
+  await expect(actions.estimate_kares_transfer(id(4), 0n)).rejects.toThrow('positive')
+  expect(client.calls.executions).toBe(0)
+  expect(await actions.estimate_kares_transfer(id(4), 5_000_000_000n)).toBeGreaterThan(0n)
+  await actions.send_kares(id(4), 5_000_000_000n)
+  const sent = submitted(client)
+  const { commands, inputs, sender } = sent.getData()
+  // The fake wallet holds its KARES as an address balance: any remainder returns to the sender itself.
+  const transfer = commands.at(-1)?.TransferObjects
+  const to = transfer?.address.$kind === 'Input' ? inputs[transfer.address.Input]?.Pure?.bytes : null
+  expect([sender, bcs.Address.parse(fromBase64(to!)), addresses(sent).toSorted()]).toEqual([
+    me,
+    id(4),
+    [id(4), me].toSorted(),
+  ])
+  expect(u64s(sent)).toEqual([5_000_000_000n])
+  expect(JSON.stringify(commands)).not.toContain('GasCoin')
+  expect(JSON.stringify(sent.getData())).toContain(normalizeStructTag(game_pins.kares_coin_type))
+  current = false
+  await expect(actions.send_kares(id(4), 1n)).rejects.toThrow('changed')
   expect(client.calls.executions).toBe(1)
 })
 

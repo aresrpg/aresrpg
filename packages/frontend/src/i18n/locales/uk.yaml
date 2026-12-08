@@ -1119,7 +1119,7 @@ wallet_legacy:
   testnet_faucet_action: Відкрити кран Sui
   send:
     button: Надіслати
-    title: Надіслати SUI
+    title: Надіслати {{token}}
     building_title: Підготовка переказу
     building_body: Створюємо вашу транзакцію...
     confirm_title: Підтвердити переказ
@@ -1146,9 +1146,9 @@ wallet_legacy:
     suins_resolving: Визначення імені…
     suins_resolved: "Ім'я визначено: {{name}}"
     err:
-      self_send: Ви не можете надіслати SUI на власний гаманець.
+      self_send: Ви не можете надіслати {{token}} на власний гаманець.
       invalid_address: Введена адреса не є коректною адресою Sui.
-      insufficient_balance: У вашому гаманці недостатньо SUI для цього переказу.
+      insufficient_balance: У вашому гаманці недостатньо {{token}} для цього переказу.
       rate_limited: Забагато переказів. Зачекайте хвилину і спробуйте знову.
       tx_failed: Транзакція не вдалася у мережі. Кошти не переведено.
       user_rejected: Підпис було відхилено у вашому гаманці.

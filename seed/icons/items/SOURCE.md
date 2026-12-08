@@ -363,3 +363,107 @@ Final prompt:
 > Subject: one empty wearable cloak made of thin lime-green cloth cut into the NOGAS frog silhouette, hanging from a small dark shoulder clasp at the top. The tired cream eyes and absolutely straight black mouth are flat fabric markings. The cloak is broad and flat, with soft cloth folds concentrated at the hanging leg-shaped hems and a blue inner lining just visible along one turned edge. Make the fabric drape and thin folded edge clearly visible. Keep the face legible and the mouth straight. Small arm-shaped side tabs hang limply as cloth. This is a garment, not a living frog, plush toy, inflated body, mascot character or creature. No wearer, mannequin or body inside. Keep the subject mostly front-facing with a slight turn to reveal the lining and fabric thickness.
 > Composition: one complete centered isolated cloak on a square canvas, all clasp and hems visible, filling roughly 85–88 percent with clear margins. Final asset is 512x512 with subject fitted within 450x450 and must read clearly when reduced to 64x64.
 > GENUINELY TRANSPARENT BACKGROUND with native alpha. No letters, logos, text, watermarks, frame, badge, scenery, ground plane, cast shadow or external glow. NOT voxel, NOT pixel art, NOT photorealistic microtexture.
+
+# Nowel winter tournament set artwork provenance
+
+## nowel_hood
+
+Files: `nowel_hood_hd.png` (512×512) and `nowel_hood.png` (64×64).
+
+Generated: 2026-12-08.
+
+Mode: Codex CLI built-in image generation, native transparent RGBA. No chroma-key workaround.
+
+Reference: `seed/models/equipment/nowel_hood.glb`; editable source `seed/models/sources/nowel_hood/nowel_hood.blend`. Subject render: `nowel_hood_model.png`, the bare model in three-quarter view.
+
+Style reference: `crew_helmet_hd.png` and `helios_warlord__vesper_hd.png`.
+
+Source: generated image artifact `exec-acbc7fde-5a5a-4900-b834-89ae268e055e.png`.
+
+Export: transparent-margin crop `(105, 44, 1173, 1203)` from the 1254×1254 source; framing ignores alpha of 8/255 or less without masking the subject. Aspect-preserving Pillow LANCZOS fit to 415×450, centered on a transparent 512×512 master. Runtime derived from its master with Pillow LANCZOS; native subject alpha retained.
+
+Generation: 1 initial attempt; no regenerations.
+
+Final prompt:
+
+> Use case: style-transfer. Create one AresRPG inventory equipment icon: Nowel Hood.
+> Input 1 (nowel_hood_model.png) is the SUBJECT/SHAPE reference, a voxel model: translate its design into smooth chunky hand-painted 3D-cartoon art; do NOT preserve voxel cubes or stair-stepped edges. Inputs 2 (crew_helmet_hd.png) and 3 (helios_warlord__vesper_hd.png) are house STYLE references only.
+> Subject: one empty festive winter hood: deep red rounded cloth hood with an open face, a thick white fur brim framing the face opening, a floppy red tip folded over to the viewer's right ending in a round white fur pompom, two brown branching reindeer antlers rising from the top, one small gold bell hanging at the centre of the brow, and a holly sprig (two green leaves, three red berries) on the brim at the viewer's right. Dark red shadowed interior. Match the subject reference proportions and three-quarter angle. No wearer, face, head or body inside.
+> Style: bold hand-painted 3D-cartoon inventory art like the style references: chunky broad planar facets, crisp near-black contour, broad deliberate highlights, restrained cool rim light, controlled saturated colours. Smooth clean non-voxel silhouette. Keep both antlers, the pompom and the bell complete. Surfaces broad enough to read at 64 pixels. No microtexture.
+> Composition: one centred object on a square canvas, filling about 85 percent of width and height with clear margin and no clipping. Transparent background with native alpha. No cast shadow, ground, pedestal, scenery, badge, border, text, letters, logo or watermark.
+
+## nowel_cloak
+
+Files: `nowel_cloak_hd.png` (512×512) and `nowel_cloak.png` (64×64).
+
+Generated: 2026-12-08.
+
+Mode: Codex CLI built-in image generation, native transparent RGBA. No chroma-key workaround.
+
+Reference: `seed/models/equipment/nowel_cloak.glb`; editable source `seed/models/sources/nowel_cloak/nowel_cloak.blend`. Subject render: `nowel_cloak_model.png`, the bare model from behind.
+
+Style reference: `nogas_cloak_hd.png` and `crew_helmet_hd.png`.
+
+Source: generated image artifact `exec-728a0ef4-bcc5-4d2b-b8af-8ae1c562029e.png`.
+
+Export: transparent-margin crop `(161, 50, 1077, 1233)` from the 1254×1254 source; framing ignores alpha of 8/255 or less without masking the subject. Aspect-preserving Pillow LANCZOS fit to 348×450, centered on a transparent 512×512 master. Runtime derived from its master with Pillow LANCZOS; native subject alpha retained.
+
+Generation: 1 initial attempt; no regenerations.
+
+Final prompt:
+
+> Use case: style-transfer. Create one AresRPG inventory equipment icon: Nowel Cloak.
+> Input 1 (nowel_cloak_model.png) is the GARMENT SHAPE reference, a voxel model seen from behind: translate its design into painted cloth and fur, never voxel geometry. Inputs 2 (nogas_cloak_hd.png) and 3 (crew_helmet_hd.png) are house STYLE references only; do not copy their subjects.
+> Subject: one empty wearable winter cloak seen from the back, slightly turned: a thick rolled white fur collar at the top with a small gold star brooch at its centre, a short red shoulder cape edged with a white fur band, then a long crimson red body falling in three or four deep vertical folds that flare toward the hem, a large white snowflake emblem on the middle of the back, and a thick white fur band along the scalloped bottom hem. A sliver of dark maroon lining shows at one turned edge. Heavy cloth with clear drape and volume. This is a garment only: no wearer, mannequin, body or hood.
+> Style: bold hand-painted 3D-cartoon inventory art like the style references: chunky broad forms, crisp near-black outline, broad painterly highlights, controlled saturated colours, restrained cool rim light. NOT voxel, NOT pixel art, no photorealistic microtexture.
+> Composition: one complete centred isolated cloak on a square canvas, collar and whole hem visible, filling roughly 85 to 88 percent of the height with clear margins. Must read clearly when reduced to 64 pixels. Transparent background with native alpha. No letters, logos, text, watermark, frame, badge, scenery, ground plane, cast shadow or external glow.
+
+## nowel_grelot
+
+Files: `nowel_grelot_hd.png` (512×512) and `nowel_grelot.png` (64×64).
+
+Generated: 2026-12-08.
+
+Mode: Codex CLI built-in image generation, native transparent RGBA. No chroma-key workaround.
+
+Reference: none; owner-picked concept direction "relic_b" (Nowel bell). The icon is the concept image itself.
+
+Style reference: `fuwartunes_favor_hd.png` and `crew_helmet_hd.png`.
+
+Source: generated image artifact `exec-9fc35e8c-8c38-49f0-a9d4-30cd22cfb1c6.png`.
+
+Export: transparent-margin crop `(81, 10, 1173, 1244)` from the 1254×1254 source; framing ignores alpha of 8/255 or less without masking the subject. Aspect-preserving Pillow LANCZOS fit to 398×450, centered on a transparent 512×512 master. Runtime derived from its master with Pillow LANCZOS; native subject alpha retained.
+
+Generation: 1 attempt; one of three concept directions the owner chose from.
+
+Final prompt:
+
+> Use case: stylized-concept.
+> Create one square 1024x1024 AresRPG inventory equipment icon for a small magical Christmas ("Nowel") relic, "Nowel bell". The title is descriptive only; render no text.
+> Reference roles: the two original attached icons, the crossed ivory-and-gold trophy and the pink helmet, are STYLE references only. Match their bold hand-painted 3D-cartoon rendering, chunky broad faceted forms, crisp near-black outline, broad deliberate highlights, controlled saturated colours, and restrained cool rim light. Do not copy their subjects.
+> Subject: a fat polished gold sleigh bell with a clearly visible cross-shaped slit, tied with a wide red ribbon bow. Tuck a pine twig and holly berries behind the bow. Add a dusting of snow on top. Make the bell a chunky rounded enclosed sleigh bell, with the slit reading as intersecting dark cuts in its gold shell. Simplify the pine needles into broad readable clusters.
+> Composition: one centred isolated complete object, filling about 85 percent of the square with comfortable clear margins. Readable when reduced to 64 pixels. Use a gentle three-quarter view that clearly shows both the bow and the cross-shaped slit.
+> Background: genuine transparent alpha, including empty spaces between the ribbon and twig. No ground, cast shadow, scenery, or glow halo.
+> Avoid: voxel style, pixel art, photorealistic microtexture, text, letters, logos, watermark, frame, badge, or resemblance to any existing brand, franchise, or named character.
+
+## nowel_boots
+
+Files: `nowel_boots_hd.png` (512×512) and `nowel_boots.png` (64×64).
+
+Generated: 2026-12-08.
+
+Mode: Codex CLI built-in image generation, native transparent RGBA. No chroma-key workaround.
+
+Reference: none; owner-picked concept direction "boots_a" (Yuletide boots). The icon is the concept image itself.
+
+Style reference: `cloudstep_greaves_hd.png` and `crew_helmet_hd.png`.
+
+Source: generated image artifact `exec-a8eda3e7-f2ed-4bf1-a017-fe27657ca7cd.png`.
+
+Export: transparent-margin crop `(33, 80, 1207, 1230)` from the 1254×1254 source; framing ignores alpha of 8/255 or less without masking the subject. Aspect-preserving Pillow LANCZOS fit to 450×441, centered on a transparent 512×512 master. Runtime derived from its master with Pillow LANCZOS; native subject alpha retained.
+
+Generation: 1 attempt; one of three concept directions the owner chose from.
+
+Final prompt:
+
+> Create one square PNG with a genuinely transparent background: an AresRPG inventory equipment concept for level-40 Christmas ("Nowel") adventurers, titled "Yuletide boots" for description only; render no text. Show exactly two matching sturdy crimson leather boots as one centered pair in three-quarter view, one slightly forward, both toes pointing toward the lower left, like the supplied boots reference. Each boot has a thick white fur cuff, a wide black strap with a square gold buckle, one small gold bell on its cuff, and a dark chunky tread sole with snow resting on the toe. Use the supplied cream armored boots and pink helmet as STYLE references only; do not copy their subjects or distinctive designs. Bold hand-painted 3D-cartoon object, chunky broad faceted forms, crisp near-black outline, broad deliberate highlights, controlled saturated colors, restrained cool rim light. Simplify fur and snow into readable sculpted masses. The complete pair fills about 85 percent of the square with comfortable margins and reads clearly at 64 pixels. No voxel forms, pixel art, photorealistic microtexture, ground, cast shadow, scenery, glow halo, text, letters, logos, watermark, frame, badge, or resemblance to any existing brand, franchise, or named character.

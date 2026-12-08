@@ -1,0 +1,29 @@
+Nowel Cloak — winter tournament cosmetic cloak (Nowel set)
+
+Open nowel_cloak.blend in Blender 5.2 or newer. The Model scene holds the exported mesh; the
+Review scene shows it worn on the reference body through the cape fit, which follows the cape
+bone in every action.
+
+Visual design
+A full winter cloak, not a flat slab (owner ruling 2026-12-08). A thick fur collar rolls over the
+shoulders and stays open at the throat. A short shoulder cape edged in fur sits on a draped red
+body. Three folds deepen and flare toward a scalloped fur hem. A white snowflake marks the back,
+a gold star brooch the nape, and the inside is a dark maroon lining.
+
+Production contract
+Cape-bone-local voxels at the 0.043 unit of the shipped cloaks, in their frame: the mesh hangs
+down from the anchor and sits behind the body. One packed palette strip, no variants.
+The volume stays inside the envelope of the shipped cloaks, so it clips no more than they do:
+nothing below the collar comes further forward than y = 0.172, depth ends at y = 0.559
+(cape_fuwa ends at 0.569), half-width is 0.516 (lorito_cloak) and length is 1.72. Only the
+collar reaches forward, to y = -0.129 over the shoulders, between z = -0.215 and z = 0.086.
+The cloak is rigid on the cape bone, like every shipped cloak.
+
+Supported embedded scripts
+- build_nowel_cloak.py rebuilds the voxels and the palette.
+- export_nowel_cloak.py writes seed/models/equipment/nowel_cloak.glb.
+
+Reference provenance
+Owner-picked concept "cloak_a" (Yuletide mantle), generated with the Codex CLI built-in image
+tool on 2026-12-08, rebuilt as a volumetric cloak on the owner's instruction. No image is
+embedded. The reference body and review rig come from helios_warlord.blend.

@@ -1119,7 +1119,7 @@ wallet_legacy:
   testnet_faucet_action: Suiフォーセットを開く
   send:
     button: 送金
-    title: SUI を送金
+    title: '{{token}} を送金'
     building_title: 送金を準備中
     building_body: トランザクションを構築しています...
     confirm_title: 送金を確認
@@ -1146,9 +1146,9 @@ wallet_legacy:
     suins_resolving: 名前を解決中…
     suins_resolved: 名前を解決しました：{{name}}
     err:
-      self_send: 自分自身のウォレットには SUI を送金できません。
+      self_send: 自分自身のウォレットには {{token}} を送金できません。
       invalid_address: 入力されたアドレスは有効な Sui アドレスではありません。
-      insufficient_balance: この送金にはウォレットの SUI 残高が不足しています。
+      insufficient_balance: この送金にはウォレットの {{token}} 残高が不足しています。
       rate_limited: 送金回数が多すぎます。1分待ってから再試行してください。
       tx_failed: オンチェーンでトランザクションが失敗しました。資金は移動していません。
       user_rejected: ウォレットで署名が拒否されました。

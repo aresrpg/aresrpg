@@ -1,0 +1,23 @@
+Nowel Hood — winter tournament cosmetic helmet (Nowel set)
+
+Open nowel_hood.blend in Blender 5.2 or newer. The Model scene holds the exported mesh; the
+Review scene shows it worn on the reference body through the head fit.
+
+Visual design
+A red winter hood with an open face: thick white fur brim, a floppy tip folded to the wearer's
+left that ends in a fur pompom, two reindeer antlers, a gold bell at the brow and a holly sprig
+on the left temple. The shell stops three voxels above the neck so the Nowel Cloak collar never
+meets it.
+
+Production contract
+Head-local voxels at the 0.043 unit around the shared skull envelope (front is -Y, up is +Z).
+One packed palette strip, no variants.
+
+Supported embedded scripts
+- build_nowel_hood.py rebuilds the voxels and the palette.
+- export_nowel_hood.py writes seed/models/equipment/nowel_hood.glb.
+
+Reference provenance
+Owner-picked concept "helmet_a" (reindeer hood), generated with the Codex CLI built-in image
+tool on 2026-12-08. The concept guided the design; no image is embedded. The reference body and
+review rig come from helios_warlord.blend.
