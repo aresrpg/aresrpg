@@ -1120,7 +1120,7 @@ wallet_legacy:
   testnet_faucet_action: Sui 파우셋 열기
   send:
     button: 보내기
-    title: SUI 보내기
+    title: '{{token}} 보내기'
     building_title: 전송 준비
     building_body: 거래 구성 중…
     confirm_title: 전송 확인
@@ -1148,9 +1148,9 @@ wallet_legacy:
     suins_resolving: 이름 확인 중…
     suins_resolved: '이름 확인됨: {{name}}'
     err:
-      self_send: 자신의 지갑으로 SUI를 보낼 수 없습니다.
+      self_send: 자신의 지갑으로 {{token}}를 보낼 수 없습니다.
       invalid_address: 입력한 주소는 올바른 Sui 주소가 아닙니다.
-      insufficient_balance: 이 전송에 필요한 SUI가 부족합니다.
+      insufficient_balance: 이 전송에 필요한 {{token}}가 부족합니다.
       rate_limited: 전송 횟수가 너무 많습니다. 1분 뒤 다시 시도하세요.
       tx_failed: 온체인 거래가 실패했습니다. 자금은 이동하지 않았습니다.
       user_rejected: 지갑에서 서명이 거절되었습니다.

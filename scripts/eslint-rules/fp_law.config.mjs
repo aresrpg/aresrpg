@@ -50,7 +50,7 @@ export const INHERITED_COMPLEXITY_FILES = Object.freeze([
   'packages/frontend/src/components/DungeonLobby.tsx',
   'packages/frontend/src/components/FightPrompt.tsx',
   'packages/frontend/src/components/SearchPickerModal.tsx',
-  'packages/frontend/src/components/SendSuiModal.tsx',
+  'packages/frontend/src/components/SendCoinModal.tsx',
   'packages/frontend/src/components/SpawnNametag.tsx',
   'packages/frontend/src/demo/BoardGallery.tsx',
   'packages/frontend/src/editor/BiomePage.tsx',

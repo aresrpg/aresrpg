@@ -14,7 +14,7 @@ import { WalletTransferModal } from '../agents/WalletTransferModal.tsx'
 import { recall_funding_authorization } from '../funding/recipient.ts'
 import { toast } from '../toast.ts'
 
-import { SendSuiModal } from './SendSuiModal.tsx'
+import { SendCoinModal } from './SendCoinModal.tsx'
 import { KaresLogo } from './KaresLogo.tsx'
 
 const wallet_identity = (address: string | null, name: string | null, fallback: string): string => {
@@ -115,8 +115,9 @@ const WalletSteps = ({
   if (!wallet || !modal) return null
   const steps = {
     send: () => (
-      <SendSuiModal
+      <SendCoinModal
         balance_mist={session.sui_balance_mist}
+        kares_balance={session.kares_balance}
         close={close}
         copy={copy}
         on_sent={() => dispatch_app({ type: 'wallet/refresh' })}

@@ -1119,7 +1119,7 @@ wallet_legacy:
   testnet_faucet_action: Abrir el faucet de Sui
   send:
     button: Enviar
-    title: Enviar SUI
+    title: Enviar {{token}}
     building_title: Preparando transferencia
     building_body: Construyendo tu transacción...
     confirm_title: Confirmar transferencia
@@ -1146,9 +1146,9 @@ wallet_legacy:
     suins_resolving: Resolviendo nombre…
     suins_resolved: 'Nombre resuelto: {{name}}'
     err:
-      self_send: No puedes enviar SUI a tu propia wallet.
+      self_send: No puedes enviar {{token}} a tu propia wallet.
       invalid_address: La dirección introducida no es una dirección Sui válida.
-      insufficient_balance: No hay suficiente SUI en tu wallet para esta transferencia.
+      insufficient_balance: No hay suficiente {{token}} en tu wallet para esta transferencia.
       rate_limited: Demasiadas transferencias. Espera un minuto e inténtalo de nuevo.
       tx_failed: La transacción falló en la cadena. No se movieron fondos.
       user_rejected: La firma fue rechazada en tu wallet.

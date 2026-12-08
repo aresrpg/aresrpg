@@ -1119,7 +1119,7 @@ wallet_legacy:
   testnet_faucet_action: Open Sui Faucet
   send:
     button: Send
-    title: Send SUI
+    title: Send {{token}}
     building_title: Preparing transfer
     building_body: Building your transaction...
     confirm_title: Confirm transfer
@@ -1147,9 +1147,9 @@ wallet_legacy:
     suins_resolving: Resolving name…
     suins_resolved: 'Name resolved: {{name}}'
     err:
-      self_send: You can't send SUI to your own wallet.
+      self_send: You can't send {{token}} to your own wallet.
       invalid_address: The address you entered isn't a valid Sui address.
-      insufficient_balance: Not enough SUI in your wallet for this transfer.
+      insufficient_balance: Not enough {{token}} in your wallet for this transfer.
       rate_limited: Too many transfers. Wait a minute and try again.
       tx_failed: Transaction failed on-chain. No funds were moved.
       user_rejected: Signature was rejected in your wallet.

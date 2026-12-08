@@ -1120,7 +1120,7 @@ wallet_legacy:
   testnet_faucet_action: Mở vòi Sui
   send:
     button: Gửi
-    title: Gửi SUI
+    title: Gửi {{token}}
     building_title: Chuẩn bị chuyển
     building_body: Đang tạo giao dịch…
     confirm_title: Xác nhận chuyển
@@ -1148,9 +1148,9 @@ wallet_legacy:
     suins_resolving: Đang phân giải tên…
     suins_resolved: 'Đã phân giải tên: {{name}}'
     err:
-      self_send: Không thể gửi SUI cho chính ví của bạn.
+      self_send: Không thể gửi {{token}} cho chính ví của bạn.
       invalid_address: Địa chỉ đã nhập không phải địa chỉ Sui hợp lệ.
-      insufficient_balance: Ví không đủ SUI cho lần chuyển này.
+      insufficient_balance: Ví không đủ {{token}} cho lần chuyển này.
       rate_limited: Chuyển quá nhiều. Chờ một phút rồi thử lại.
       tx_failed: Giao dịch thất bại trên chuỗi. Không chuyển tiền.
       user_rejected: Chữ ký bị từ chối trong ví.

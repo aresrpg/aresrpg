@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AresRPG-Source-Available
 // © 2026 Sceat — All rights reserved. See LICENSE.
-import { Button } from '@aresrpg/ui'
-import { AtSign, Check, Copy, Hash, Loader2, Send } from 'lucide-react'
+import { Button, SegmentedControl, SuiLogo } from '@aresrpg/ui'
+import { AtSign, Check, Hash, Loader2, Send } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { transaction_failure_kind } from '@aresrpg/sdk/transaction-error'
 
@@ -11,13 +11,17 @@ import type { AuthSession } from '../auth.ts'
 import type { AppCopy } from '../i18n/copy.ts'
 import { format_sui, parse_sui_amount } from '../wallet_amount.ts'
 import { classify_wallet_recipient, type WalletRecipientKind } from '../wallet_recipient.ts'
+import type { TransferToken } from '../agents/inventory_transfer.ts'
 
-import { SendModalShell as Shell, TransferFact as PropRow } from './SendModalShell.tsx'
+import { KaresLogo } from './KaresLogo.tsx'
+import { SendModalShell as Shell } from './SendModalShell.tsx'
+import { SendCoinReview as Review } from './SendCoinReview.tsx'
 import {
   send_error_text as error_text,
   send_text,
   SuiTransferEnded as Ended,
   SuiTransferSuccess as Success,
+  token_amount,
   truncate_address,
   type WalletTransferState,
 } from './SuiTransferResult.tsx'
@@ -38,7 +42,9 @@ type WalletRecipientState =
 
 type WalletView = Readonly<{
   address: string
-  sui_balance_mist: bigint | null
+  token: TransferToken
+  /** What the wallet holds of the chosen coin. */
+  balance: bigint | null
   wallet_recipient: WalletRecipientState
   wallet_amount_input: string
   wallet_amount_mist: bigint | null
@@ -46,6 +52,7 @@ type WalletView = Readonly<{
   wallet_drain: boolean
   wallet_transfer: WalletTransferState | null
 }>
+const UNIT = { sui: 'SUI', kares: 'KARES' } as const
 const exact_sui = (mist: bigint): string => format_sui(mist, 9).replace(/(?:\.0+|(?<=\.[0-9]*?)0+)$/, '')
 const RecipientHint = ({
   address_mode,
@@ -91,6 +98,7 @@ const SendForm = ({
   copy,
   max,
   recipient_changed,
+  token_changed,
   session,
 }: Readonly<{
   amount_changed: (value: string) => void
@@ -99,6 +107,8 @@ const SendForm = ({
   copy: AppCopy
   max: () => void
   recipient_changed: (value: string) => void
+  /** Null while the wallet has no KARES balance to read: the form then sends SUI only. */
+  token_changed: ((token: TransferToken) => void) | null
   session: WalletView
 }>) => {
   const localized_numbers = useNumbers()
@@ -154,7 +164,7 @@ const SendForm = ({
           className="px-3 py-2 text-[10px] tracking-wide text-red-300"
           style={{ border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.06)' }}
         >
-          {error_text(copy, 'self_send')}
+          {error_text(copy, 'self_send', { token: UNIT[session.token] })}
         </div>
       )}
       <div className="flex flex-col gap-1.5">
@@ -162,11 +172,11 @@ const SendForm = ({
           <span className="text-[9px] tracking-[0.25em] text-muted uppercase">{send_text(copy, 'amount_label')}</span>
           <div className="flex items-center gap-2">
             <span className="text-[9px] tracking-[0.15em] text-muted uppercase">
-              {session.sui_balance_mist === null ? '-' : `${localized_numbers.sui(session.sui_balance_mist, 2)} SUI`}
+              {session.balance === null ? '-' : token_amount(localized_numbers, session.token, session.balance)}
             </span>
             <Button
               className="tracking-[0.2em] uppercase disabled:opacity-30"
-              disabled={session.sui_balance_mist === null || session.sui_balance_mist <= 0n}
+              disabled={session.balance === null || session.balance <= 0n}
               onClick={max}
               type="button"
             >
@@ -175,23 +185,38 @@ const SendForm = ({
           </div>
         </div>
         <div className="flex flex-col gap-1">
-          <input
-            className="w-full border border-border/40 bg-transparent px-3 py-2 font-mono text-[13px] tracking-wider text-text transition-colors focus:border-gold/60 focus:outline-none"
-            inputMode="decimal"
-            onChange={(event) => on_amount_change(event.target.value)}
-            placeholder="0.00"
-            type="text"
-            value={
-              session.wallet_drain && session.sui_balance_mist !== null
-                ? exact_sui(session.sui_balance_mist)
-                : session.wallet_amount_input
-            }
-          />
+          <div className="flex flex-wrap items-stretch gap-2">
+            <input
+              aria-label={send_text(copy, 'amount_label')}
+              className="min-w-0 flex-1 border border-border/40 bg-transparent px-3 py-2 font-mono text-[13px] tracking-wider text-text transition-colors focus:border-gold/60 focus:outline-none"
+              inputMode="decimal"
+              onChange={(event) => on_amount_change(event.target.value)}
+              placeholder="0.00"
+              type="text"
+              value={
+                session.wallet_drain && session.balance !== null
+                  ? exact_sui(session.balance)
+                  : session.wallet_amount_input
+              }
+            />
+            {token_changed && (
+              <SegmentedControl<TransferToken>
+                label={copy.ui.wallet_coin}
+                value={session.token}
+                on_change={token_changed}
+                options={[
+                  { value: 'sui', label: UNIT.sui, icon: <SuiLogo size={16} /> },
+                  { value: 'kares', label: UNIT.kares, icon: <KaresLogo size={16} /> },
+                ]}
+              />
+            )}
+          </div>
           {session.wallet_amount_error && (
             <span className="text-[9px] tracking-[0.15em] text-red-400 uppercase">
               {error_text(
                 copy,
-                session.wallet_amount_error === 'insufficient' ? 'insufficient_balance' : 'amount_invalid'
+                session.wallet_amount_error === 'insufficient' ? 'insufficient_balance' : 'amount_invalid',
+                { token: UNIT[session.token] }
               )}
             </span>
           )}
@@ -221,109 +246,10 @@ const SendForm = ({
   )
 }
 
-const Review = ({
-  cancel,
-  confirm,
-  copy,
-  transfer,
-}: Readonly<{ cancel: () => void; confirm: () => void; copy: AppCopy; transfer: WalletTransferState }>) => {
-  const localized_numbers = useNumbers()
-  const [copied, set_copied] = useState(false)
-  const gas = transfer.gas_estimate_mist ?? 2_000_000n
-  const copy_address = (): void => {
-    void navigator.clipboard.writeText(transfer.recipient_address).then(() => {
-      set_copied(true)
-      setTimeout(() => set_copied(false), 2_000)
-    })
-  }
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[9px] tracking-[0.25em] text-muted uppercase">{send_text(copy, 'sending_to')}</span>
-        {transfer.recipient_name && (
-          <div className="flex items-center gap-2 text-[12px] tracking-[0.15em] text-gold uppercase">
-            <AtSign className="opacity-70" size={12} />
-            {transfer.recipient_name}
-          </div>
-        )}
-        <div className="flex items-center gap-2">
-          <span className="flex-1 break-all font-mono text-[10px] tracking-wide text-text/80">
-            {transfer.recipient_address}
-          </span>
-          <Button aria-label={copy.wallet_copy_address} className="shrink-0" onClick={copy_address} type="button">
-            {copied ? <Check className="text-emerald-400" size={14} /> : <Copy className="opacity-60" size={14} />}
-          </Button>
-        </div>
-      </div>
-      <div className="h-px w-full bg-border" />
-      {transfer.drain ? (
-        <>
-          <div
-            className="px-3 py-2 text-[10px] leading-relaxed tracking-wide text-amber-400"
-            style={{ border: '1px solid rgba(251,191,36,0.4)', background: 'rgba(251,191,36,0.06)' }}
-          >
-            {send_text(copy, 'drain_warning')}
-          </div>
-          <PropRow
-            label={send_text(copy, 'drain_sending')}
-            value={
-              <span className="font-semibold text-gold">{localized_numbers.amount(transfer.amount_mist, 9)} SUI</span>
-            }
-          />
-          <PropRow
-            label={copy.wallet_send_shared.gas_estimated}
-            value={
-              <span className="text-[10px] text-text/60">
-                ~{localized_numbers.amount(gas, 9)} SUI · {send_text(copy, 'drain_fee_note')}
-              </span>
-            }
-          />
-          <div className="h-px w-full bg-border" />
-          <PropRow
-            label={send_text(copy, 'drain_remaining')}
-            value={<span className="font-semibold text-gold">0 SUI</span>}
-          />
-        </>
-      ) : (
-        <>
-          <PropRow
-            label={send_text(copy, 'amount_label')}
-            value={
-              <span className="font-semibold text-gold">{localized_numbers.sui(transfer.amount_mist, 2)} SUI</span>
-            }
-          />
-          <PropRow
-            label={copy.wallet_send_shared.gas_estimated}
-            value={<span className="text-[10px] text-text/60">~{localized_numbers.amount(gas, 9)} SUI</span>}
-          />
-          <div className="h-px w-full bg-border" />
-          <PropRow
-            label={copy.wallet_send_shared.total}
-            value={
-              <span className="font-semibold text-gold">
-                ~{localized_numbers.sui(transfer.amount_mist + gas, 2)} SUI
-              </span>
-            }
-          />
-        </>
-      )}
-      <div className="mt-4 flex gap-3">
-        <Button tone="primary" className="flex-1 tracking-[0.2em]" onClick={confirm} type="button">
-          <span className="inline-flex items-center justify-center gap-2">
-            <Send size={12} />
-            {send_text(copy, 'send_confirm')}
-          </span>
-        </Button>
-        <Button className="flex-1 tracking-[0.2em]" onClick={cancel} type="button">
-          {copy.wallet_send_shared.cancel}
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-export const SendSuiModal = ({
+/** The game wallet's Send: SUI or KARES to a player, a SuiNS name or an address. */
+export const SendCoinModal = ({
   balance_mist,
+  kares_balance,
   close,
   copy,
   on_sent,
@@ -332,31 +258,45 @@ export const SendSuiModal = ({
   wallet,
 }: Readonly<{
   balance_mist: bigint | null
+  /** Null while KARES is not configured or not read yet: the coin switch is then not offered. */
+  kares_balance: bigint | null
   close: () => void
   copy: AppCopy
   on_sent: () => void
   open_funds: () => void
   resolve_character: (name: string) => Promise<Readonly<{ address: string; name: string }>>
-  wallet: Pick<AuthSession, 'address' | 'resolve_suins_address' | 'estimate_sui_transfer' | 'send_sui'>
+  wallet: Pick<
+    AuthSession,
+    | 'address'
+    | 'resolve_suins_address'
+    | 'estimate_sui_transfer'
+    | 'send_sui'
+    | 'estimate_kares_transfer'
+    | 'send_kares'
+  >
 }>) => {
+  const [chosen, set_token] = useState<TransferToken>('sui')
+  const token: TransferToken = kares_balance === null ? 'sui' : chosen
+  const balance = token === 'sui' ? balance_mist : kares_balance
   const [recipient, set_recipient] = useState<WalletRecipientState>({ input: '', status: 'idle' })
   const [amount_input, set_amount_input] = useState('')
   const [drain, set_drain] = useState(false)
   const [transfer, set_transfer] = useState<WalletTransferState | null>(null)
   const request = useRef(0)
   const executing = useRef(false)
-  const amount_mist = drain ? balance_mist : parse_sui_amount(amount_input)
+  const amount_mist = drain ? balance : parse_sui_amount(amount_input)
   const amount_error =
     amount_input.trim().length === 0 && !drain
       ? null
       : amount_mist === null
         ? 'invalid'
-        : balance_mist !== null && amount_mist > balance_mist
+        : balance !== null && amount_mist > balance
           ? 'insufficient'
           : null
   const session: WalletView = Object.freeze({
     address: wallet.address,
-    sui_balance_mist: balance_mist,
+    token,
+    balance,
     wallet_recipient: recipient,
     wallet_amount_input: amount_input,
     wallet_amount_mist: amount_mist,
@@ -441,11 +381,18 @@ export const SendSuiModal = ({
     set_drain(false)
     set_transfer(null)
   }
+  // MAX of SUI drains the gas coin itself; MAX of KARES is its exact balance, its gas being paid in SUI.
   const max = (): void => {
-    if (balance_mist === null || balance_mist <= 0n) return
-    set_amount_input('')
-    set_drain(true)
+    if (balance === null || balance <= 0n) return
+    set_amount_input(token === 'sui' ? '' : exact_sui(balance))
+    set_drain(token === 'sui')
     set_transfer(null)
+  }
+  /** Another coin is another transfer: the amount belongs to the coin it was typed for. */
+  const token_changed = (next: TransferToken): void => {
+    if (next === token) return
+    set_token(next)
+    amount_changed('')
   }
   const clear = (): void => {
     // eslint-disable-next-line functional/immutable-data -- This local latch prevents a double wallet prompt before React renders.
@@ -457,6 +404,7 @@ export const SendSuiModal = ({
     if (recipient.address.toLowerCase() === wallet.address.toLowerCase()) return
     const pending: WalletTransferState = Object.freeze({
       phase: 'building',
+      token,
       amount_mist,
       drain,
       recipient_address: recipient.address,
@@ -465,14 +413,17 @@ export const SendSuiModal = ({
     // eslint-disable-next-line functional/immutable-data -- A React ref correlates this component's async estimate generations.
     const own_request = ++request.current
     set_transfer(pending)
-    void wallet
-      .estimate_sui_transfer(pending.recipient_address, pending.amount_mist, pending.drain)
+    void (
+      token === 'sui'
+        ? wallet.estimate_sui_transfer(pending.recipient_address, pending.amount_mist, pending.drain)
+        : wallet.estimate_kares_transfer(pending.recipient_address, pending.amount_mist)
+    )
       .then((gas_estimate_mist) => {
         if (own_request === request.current)
           set_transfer(Object.freeze({ ...pending, phase: 'review', gas_estimate_mist }))
       })
       .catch((error) => {
-        console.error('SUI transfer estimate failed.', error)
+        console.error('Transfer estimate failed.', error)
         if (own_request === request.current)
           set_transfer(
             Object.freeze({
@@ -489,14 +440,17 @@ export const SendSuiModal = ({
     executing.current = true
     const pending = Object.freeze({ ...transfer, phase: 'executing' as const })
     set_transfer(pending)
-    void wallet
-      .send_sui(pending.recipient_address, pending.amount_mist, pending.drain)
+    void (
+      pending.token === 'sui'
+        ? wallet.send_sui(pending.recipient_address, pending.amount_mist, pending.drain)
+        : wallet.send_kares(pending.recipient_address, pending.amount_mist)
+    )
       .then(({ digest }) => {
         set_transfer(Object.freeze({ ...pending, phase: 'success', digest }))
         on_sent()
       })
       .catch((error) => {
-        console.error('SUI transfer failed.', error)
+        console.error('Transfer failed.', error)
         const uncertain = transaction_failure_kind(error) === 'uncertain'
         // An unresolved transfer keeps the latch: it may have executed, so this window never sends again.
         // eslint-disable-next-line functional/immutable-data -- The component may retry after a reported failure.
@@ -514,7 +468,12 @@ export const SendSuiModal = ({
   const current_transfer = session.wallet_transfer
   if (!current_transfer)
     return (
-      <Shell close={close} close_label={copy.wallet_close} locked={false} title={send_text(copy, 'title')}>
+      <Shell
+        close={close}
+        close_label={copy.wallet_close}
+        locked={false}
+        title={send_text(copy, 'title', { token: UNIT[token] })}
+      >
         <SendForm
           amount_changed={amount_changed}
           build={build}
@@ -522,6 +481,7 @@ export const SendSuiModal = ({
           copy={copy}
           max={max}
           recipient_changed={recipient_changed}
+          token_changed={kares_balance === null ? null : token_changed}
           session={session}
         />
       </Shell>

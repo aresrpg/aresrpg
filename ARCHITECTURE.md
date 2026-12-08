@@ -546,7 +546,8 @@ set by the operator. Hosted actors use `bot_buy_card_packs` and `bot_sell_card` 
 
 `src/components/WalletCard.tsx` is the one wallet card on every signed-in surface: the game wallet, plus the bot wallet
 as a second tab once the owner's hosted signer is verified. Add funds opens the one funding window. Transfer moves
-coins between the owner's two wallets; the bot wallet has no Send. Its card opens under its trigger through a named CSS
+coins between the owner's two wallets; Send (`SendCoinModal.tsx`) moves SUI or KARES out of the game wallet through the
+SDK's one coin transfer (`packages/sdk/src/sui_transfer.ts`), and the bot wallet has no Send. Its card opens under its trigger through a named CSS
 anchor, in the site bar and in the game alike (`src/components/app_layout.css`). `/portfolio` shows the account's
 heroes, bag and listings. Its bag is the game inventory's rule (`src/portfolio/bag.ts`): one cell per stackable type,
 whose listing and transfer take every stack. Hero power (`hero_power`, `packages/immutable/src/item_power.ts`) is

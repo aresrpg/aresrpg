@@ -120,6 +120,8 @@ export type AuthSession = Readonly<{
     drain: boolean,
     before_sign?: () => void
   ) => Promise<Readonly<{ digest: string }>>
+  estimate_kares_transfer: (recipient: string, amount: bigint) => Promise<bigint>
+  send_kares: (recipient: string, amount: bigint, before_sign?: () => void) => Promise<Readonly<{ digest: string }>>
   read_giftcards: () => Promise<readonly GiftcardRow[]>
   gift: (policy: GiftPolicy) => GiftActions
   inspect_giftcard_link: (url: string) => Promise<GiftcardRow | null>

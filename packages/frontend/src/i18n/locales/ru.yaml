@@ -1120,7 +1120,7 @@ wallet_legacy:
   testnet_faucet_action: Открыть кран Sui
   send:
     button: Отправить
-    title: Отправить SUI
+    title: Отправить {{token}}
     building_title: Подготовка перевода
     building_body: Сборка транзакции…
     confirm_title: Подтвердить перевод
@@ -1148,9 +1148,9 @@ wallet_legacy:
     suins_resolving: Разрешение имени…
     suins_resolved: 'Имя найдено: {{name}}'
     err:
-      self_send: Нельзя отправлять SUI на свой же кошелёк.
+      self_send: Нельзя отправлять {{token}} на свой же кошелёк.
       invalid_address: Введённый адрес не является корректным адресом Sui.
-      insufficient_balance: В кошельке недостаточно SUI для перевода.
+      insufficient_balance: В кошельке недостаточно {{token}} для перевода.
       rate_limited: Слишком много переводов. Подождите минуту.
       tx_failed: Транзакция не удалась в блокчейне. Средства не перемещены.
       user_rejected: Подпись отклонена в кошельке.
