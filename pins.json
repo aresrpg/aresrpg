@@ -12527,6 +12527,50 @@
       "item": {
         "category": "consumable"
       }
+    },
+    "0xfb29f631d1a87ebc794632cc50d4098be09487f4535ca8d25c9da481b9caef87": {
+      "hash": "9e585fbce9232d35",
+      "label": "item nowel_hood",
+      "revisions": {
+        "0xfb29f631d1a87ebc794632cc50d4098be09487f4535ca8d25c9da481b9caef87": "1122972381:APVX6KWd4rhwoNPK4Y1tRDWF6G5onytgFLDeLg1BgvoL"
+      },
+      "domain": "item",
+      "item": {
+        "category": "cosmetic_hat"
+      }
+    },
+    "0x96723ac6fd70963e25a983e82d211bcdf08b7b9fac093d1f0b3577ca48736729": {
+      "hash": "e3c6e26609e3e10c",
+      "label": "item nowel_cloak",
+      "revisions": {
+        "0x96723ac6fd70963e25a983e82d211bcdf08b7b9fac093d1f0b3577ca48736729": "1122972381:4wJQJvV8Wn9CNXGeSd6c7goG3fVYC6n8LPq2YK6hACd3"
+      },
+      "domain": "item",
+      "item": {
+        "category": "cosmetic_cloak"
+      }
+    },
+    "0x0f8a496e5197e712c1b16becc6721fd602812f6041840a6a2782aadaf15748ae": {
+      "hash": "0b49ab72c3fa62ae",
+      "label": "item nowel_grelot",
+      "revisions": {
+        "0x0f8a496e5197e712c1b16becc6721fd602812f6041840a6a2782aadaf15748ae": "1122972381:2wZhEFWPrp3KYpv6zymQRZQg3r4Ytzj3VVYjtyR4npFg"
+      },
+      "domain": "item",
+      "item": {
+        "category": "relic"
+      }
+    },
+    "0xed4e116117d810769b2f27d03f592ca5313a192a57a47e85889ff96bfb9be297": {
+      "hash": "c117bfa045b6dcc9",
+      "label": "item nowel_boots",
+      "revisions": {
+        "0xed4e116117d810769b2f27d03f592ca5313a192a57a47e85889ff96bfb9be297": "1122972381:9SGbdEJtT7khyF5cbP8NeUPKyMWSGF8hCH5DGiaqDXAq"
+      },
+      "domain": "item",
+      "item": {
+        "category": "boots"
+      }
     }
   },
   "kares_rewards_package": "0xb949a8f9ab1fcd65ae3015f2d6a7992f093ea4204a4ed452d8385f968cedd948",
