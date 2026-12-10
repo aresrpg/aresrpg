@@ -7,8 +7,13 @@
 import type { CharacterRow, TournamentRow } from '@aresrpg/protocol'
 import { kolizeum_joinable } from '@aresrpg/protocol/kolizeum'
 import {
+  ADMISSION_MS,
+  TOURNAMENT_MATCH_MS,
+  match_kind,
   tournament_next_action,
-  tournament_pools,
+  tournament_owned_match,
+  tournament_podium,
+  tournament_registration,
   type TournamentAction,
   type TournamentViewer,
 } from '@aresrpg/protocol/tournament-rules'
@@ -90,6 +95,14 @@ const offered = (row: TournamentRow, viewer: TournamentViewer) => {
   if (next.kind === 'write') return { action: next.action, confirm: next.confirm }
   return next.kind === 'claims' ? { action: next.actions[0]!, confirm: false } : null
 }
+/** A match no hero entered and no team of this wallet plays in: it waits on it, and nothing else. */
+const abandoned_feeder = (row: TournamentRow, action: TournamentAction, address: string) => {
+  const match = action.kind === 'crank' ? row.matches[action.index] : undefined
+  const plays = [match?.a, match?.b].some(
+    (team) => team != null && row.teams[team]!.seats.some(({ owner }) => owner === address)
+  )
+  return match !== undefined && match.fight === null && !plays
+}
 /** Registration is the only tournament action that pays more than gas. */
 const pays_entry = (action: TournamentAction) => ['find', 'join', 'create'].includes(action.kind)
 const validate_tournament_step = (context: GameplayContext) => {
@@ -98,8 +111,10 @@ const validate_tournament_step = (context: GameplayContext) => {
   const row = context.snapshot.tournaments.find(({ id }) => id === payload.tournament)
   const step = row && offered(row, viewer_of(context, character))
   if (!row || !step) throw new Error('tournament_idle')
-  // Ending a match with no winner is final for both teams: only an explicit command does it.
-  if (step.confirm && !payload.confirm) throw new Error('tournament_confirm_required')
+  // Ending a match with no winner is final for both teams: only an explicit command does it. A match
+  // nobody opened that the wallet only waits on is already dead, so a tree ends it and its bracket moves.
+  if (step.confirm && !payload.confirm && !abandoned_feeder(row, step.action, context.address))
+    throw new Error('tournament_confirm_required')
   if (pays_entry(step.action) && BigInt(row.entry_fee_mist) > BigInt(payload.max_entry_fee_mist))
     throw new Error('entry_fee_too_high')
   const actor = 'character' in step.action ? owned_character(context, step.action.character) : null
@@ -111,7 +126,7 @@ export const tournament_version = (snapshot: ActorSnapshot, tournament: unknown)
 export const ARENA_ACTIONS = {
   tournament_step: gameplay_action({
     description:
-      'Take the one action the tournament rules offer an owned hero now, as bot_arenas shows it in next: register it (join the open team that fits, or found one named after the hero), add it to the wallet team, open or join its match during the admission window, record a finished match, start or expire the event, or claim a prize. Registration pays the event entry fee and is refused above max_entry_fee_mist; every other action costs only gas. Ending a timed-out match with no winner needs confirm: true. With nothing to do it fails with tournament_idle, so a tree puts it before its combat leaf: a call leaf of this kind, then combat, then wait. The seated match is played by the ordinary fight commands or the combat leaf.',
+      'Take the one action the tournament rules offer an owned hero now, as bot_arenas shows it in next: register it (join the open team that fits, or found one named after the hero), add it to the wallet team, open or join its match during the admission window, record a finished match, start or expire the event, or claim a prize. Registration pays the event entry fee and is refused above max_entry_fee_mist; every other action costs only gas. Ending a match with no winner needs confirm: true, except a match nobody opened that the wallet team does not play in but waits on, which the step ends by itself. With nothing to do it fails with tournament_idle, so a tree falls through it: a combat leaf, then a call leaf of this kind, then wait. The seated match is played by the ordinary fight commands or the combat leaf, which readies the hero, starts the match when admission closes, passes a turn nobody played and settles, and the first settlement records the match.',
     input_schema: step_schema,
     parse: parse_step,
     validate: validate_tournament_step,
@@ -142,6 +157,7 @@ export const arenas_view = (context: GameplayContext) => {
       entry_fee_mist: row.entry_fee_mist,
       max_level: row.max_level,
       teams: row.teams.length,
+      ...settings(row, context),
       matches: row.matches.length,
       sui_pool: row.sui_pool,
       token_pool: row.token_pool,
@@ -154,25 +170,65 @@ export const arenas_view = (context: GameplayContext) => {
 }
 
 type PlayingRun = Readonly<{ character_id: string; status: string; tournaments?: readonly string[] }>
-/** What the tournament pays, as a player would read it: the coin pools, then each item prize by name
- * and place. An item this content does not name is still counted. */
-const prizes = (row: TournamentRow, context: GameplayContext) => {
+/** What each place wins, from the podium the game page shows: its share of each coin pool and its item
+ * prizes by content name. An item this content does not name is still counted. */
+const prize_places = (row: TournamentRow, context: GameplayContext) => {
   const named = template_items(context, 'Bot tournament notices')
-  const rewards = row.rewards.map(
-    ({ place, template, amount }) => `${amount} ${named.get(template)?.name ?? 'item'} for place ${place}`
-  )
-  const { sui, kares } = tournament_pools(row)
-  const coins = [
-    `${sui_from_mist(BigInt(sui))} SUI`,
-    ...(BigInt(kares) > 0n ? [`${sui_from_mist(BigInt(kares))} KARES`] : []),
-  ]
-  return [...coins, ...rewards].join(', ')
+  return tournament_podium(row)
+    .filter(({ sui, kares, items }) => sui > 0n || kares > 0n || items.length > 0)
+    .map(({ place, sui, kares, items }) => ({
+      place,
+      sui_mist: String(sui),
+      kares: String(kares),
+      items: items.map(({ template, amount }) => ({ name: named.get(template)?.name ?? 'item', amount })),
+    }))
+}
+/** The settings a player must know before entering, all read from the shared rules: who starts, when a
+ * match admits its heroes, and what each place wins. Counts only: no name a player chose (BOTAI-1). */
+const settings = (row: TournamentRow, context: GameplayContext) => {
+  const { complete, minimum } = tournament_registration(row)
+  const viewer = viewer_of(context, null)
+  const own = row.teams.findIndex(({ seats }) => seats.some(({ owner }) => owner === context.address))
+  const index = tournament_owned_match(row, viewer)
+  const match = row.matches[index]
+  return {
+    team_seats: row.teams.map(({ seats }) => seats.length),
+    complete_teams: complete,
+    minimum_teams: minimum,
+    wallet_team:
+      own < 0
+        ? null
+        : { team: own, seats: row.teams[own]!.seats.length, complete: row.teams[own]!.seats.length === row.format },
+    admission_ms: ADMISSION_MS,
+    match_cap_ms: TOURNAMENT_MATCH_MS,
+    prizes: prize_places(row, context),
+    wallet_match: match ? { index, state: match_kind(match, viewer.now_ms), available_ms: match.available_ms } : null,
+  }
+}
+/** What the tournament pays, as a player would read it: each place with its coins and items. */
+const prizes = (row: TournamentRow, context: GameplayContext) =>
+  prize_places(row, context)
+    .map(({ place, sui_mist, kares, items }) => {
+      const coins = [
+        ...(BigInt(sui_mist) > 0n ? [`${sui_from_mist(BigInt(sui_mist))} SUI`] : []),
+        ...(BigInt(kares) > 0n ? [`${sui_from_mist(BigInt(kares))} KARES`] : []),
+      ]
+      return `place ${place}: ${[...coins, ...items.map(({ name, amount }) => `${amount} ${name}`)].join(' + ')}`
+    })
+    .join('; ')
+const seconds = (ms: number) => `${ms / 1000} s`
+/** The rules of entry and of a match, in one sentence each, with the event's own numbers. */
+const terms = (row: TournamentRow) => {
+  const { complete, minimum } = tournament_registration(row)
+  return `Only a complete team of exactly ${row.format} ${row.format === 1 ? 'hero' : 'heroes'} enters the bracket, and a wallet holds one team. The event starts only with ${minimum} complete teams (${complete} now); with fewer it is cancelled at the start time and a paid entry fee is not returned. A match admits its heroes for ${seconds(ADMISSION_MS)} after it opens: a hero still in another fight then misses it, so a tournament hero must not hunt, gather or raid during the event. A match not won ${TOURNAMENT_MATCH_MS / 60_000} minutes after it opened can be ended with no winner.`
 }
 const HOW =
-  'To play it without the player watching, the hero needs a behavior tree with a call leaf of kind tournament_step naming this tournament (with max_entry_fee_mist) and a combat leaf whose profile fights players. bot_arenas shows each step.'
+  'To play it without the player watching, the hero needs a running behavior tree: a loop over a selector of a combat leaf whose profile fights players, then a call leaf of kind tournament_step naming this tournament (with max_entry_fee_mist), then wait, and no leaf that starts another fight. That tree registers, enters and readies its match, starts it when admission closes, plays its turns, passes a turn nobody played, settles, and claims prizes. bot_arenas shows each step and the settings.'
 /** What an AI client should tell its player without being asked. A tournament the wallet may still
- * enter is announced with its prizes; a registered hero that no running plan plays is named, because it
- * would miss its matches. Each notice has a fixed code, the ids it is about, and one plain text. */
+ * enter is announced with its prizes and terms, also for a hero that is in a fight right now; a wallet
+ * team short of its seats is named, because it would not enter the bracket; a registered hero that no
+ * running plan plays is named, because it would miss its matches. Each notice has a fixed code, the ids
+ * it is about, and one plain text. */
 export const tournament_notices = (context: GameplayContext, runs: readonly PlayingRun[]) => {
   const { tournaments, characters } = context.snapshot
   const played = (hero: string, tournament: string) =>
@@ -184,21 +240,45 @@ export const tournament_notices = (context: GameplayContext, runs: readonly Play
     const seated = new Set(row.teams.flatMap(({ seats }) => seats.map(({ character }) => character)))
     const live = ['open', 'in_progress'].includes(row.status)
     const waiting = characters.filter(({ id }) => live && seated.has(id) && !played(id, row.id))
-    const able = characters.filter((character) => {
-      const next = tournament_next_action(row, viewer_of(context, character))
-      return row.status === 'open' && next.kind === 'write' && pays_entry(next.action)
-    })
+    const offers = characters.map((character) => ({
+      character,
+      next: tournament_next_action(row, viewer_of(context, character)),
+    }))
+    const open = row.status === 'open'
+    const able = offers.flatMap(({ character, next }) =>
+      open && !seated.has(character.id) && next.kind === 'write' && pays_entry(next.action) ? [character] : []
+    )
+    // A fight ends: the rules refuse a seated hero only for now, and its player still wants to know.
+    const busy = offers.flatMap(({ character, next }) =>
+      open && !seated.has(character.id) && next.kind === 'status' && next.reason === 'fight' ? [character] : []
+    )
+    const own = row.teams.find(({ seats }) => seats.some(({ owner }) => owner === context.address))
+    const short = open && own ? row.format - own.seats.length : 0
     const names = (heroes: readonly CharacterRow[]) => heroes.map(({ name }) => name).join(', ')
     const ids = (heroes: readonly CharacterRow[]) => heroes.map(({ id }) => id)
     const cap = row.max_level === null ? '' : `, level ${row.max_level} at most`
+    const closes = new Date(row.start_before_ms).toISOString()
+    const later = busy.length ? ` ${names(busy)} can enter once out of the current fight.` : ''
     return [
-      ...(able.length
+      ...(able.length || busy.length
         ? [
             {
               code: 'tournament_open',
               tournament: row.id,
-              character_ids: ids(able),
-              text: `A tournament is open and ${names(able)} can enter it. To win: ${prizes(row, context)}. It is ${row.format} a side${cap}; the entry fee is ${sui_from_mist(BigInt(row.entry_fee_mist))} SUI and registration closes at ${new Date(row.start_before_ms).toISOString()}. Tell the player what can be won and what it costs, recommend entering when the hero can compete, and offer to prepare the hero. ${HOW}`,
+              character_ids: ids([...able, ...busy]),
+              text: `A tournament is open${able.length ? ` and ${names(able)} can enter it` : ''}.${later} To win: ${prizes(row, context)}. It is ${row.format} a side${cap}; the entry fee is ${sui_from_mist(BigInt(row.entry_fee_mist))} SUI per hero; registration closes and the event starts at ${closes}. ${terms(row)} Tell the player what can be won and what it costs, recommend entering when the hero can compete, and offer to prepare the hero. ${HOW}`,
+            },
+          ]
+        : []),
+      ...(short > 0
+        ? [
+            {
+              code: 'tournament_team_incomplete',
+              tournament: row.id,
+              character_ids: own!.seats.flatMap(({ character }) =>
+                ids(characters.filter(({ id }) => id === character))
+              ),
+              text: `The wallet team has ${own!.seats.length} of ${row.format} seats and needs ${short} more before ${closes}, or it does not enter the bracket. ${terms(row)} A tournament_step for another free hero of this wallet adds it to the team; a hero of another wallet joins the team from its own wallet.`,
             },
           ]
         : []),

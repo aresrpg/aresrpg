@@ -460,7 +460,10 @@ character goes half to the treasury and half to the prize pool.
 
 The rules a wallet plays by (who may register or enter, and its one next action) are pure functions of the projected
 row in `packages/protocol/src/tournament_rules.ts`; `run_tournament_action` (`packages/sdk/src/tournament_play.ts`) sends the
-chosen action. The game client and the hosted bot (`tournament_step`) both use them.
+chosen action. The game client and the hosted bot (`tournament_step`) both use them. The bot's `bot_arenas` view and notices state
+the terms of an event from the same rules (team size, complete teams against the minimum, the 60 s admission, the
+30 minute cap, prizes by place). A hero's tree plays an event with its combat leaf, then a `tournament_step` call leaf,
+then wait; the combat leaf starts a match by the tournament crank only after admission closed.
 
 ### Dungeons and Mastery
 

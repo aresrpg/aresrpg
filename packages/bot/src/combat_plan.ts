@@ -74,7 +74,10 @@ const placement_action = (selection: Selection): CombatNext => {
   const all_ready = contract.fighters.every(
     (fighter) => fighter.kind.type !== 'player' || fighter.ready || fighter.dead
   )
-  return all_ready || expired ? action('fight_start', payload) : { state: 'waiting' }
+  // A match starts in the ready of its last seat, once both rosters are full. Its start door is the
+  // tournament crank, which the chain refuses until admission closes: the seats still missing may come.
+  const cranked = Boolean(context.snapshot.fights[payload.fight]?.tournament)
+  return (all_ready && !cranked) || expired ? action('fight_start', payload) : { state: 'waiting' }
 }
 /** A hero plays only its own turn, even late: the chain lets a turn end at any time until someone
  * passes it. It passes a dead seat at once and anyone else's turn only after the turn window. */
